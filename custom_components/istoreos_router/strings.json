@@ -1,0 +1,52 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "连接 iStoreOS 路由器",
+        "description": "通过 ubus JSON-RPC 连接。路由器需安装 rpcd / uhttpd-mod-ubus，且 root 账号已启用 ubus 登录。密码填路由器管理密码。",
+        "data": {
+          "host": "路由器地址",
+          "username": "用户名",
+          "password": "密码",
+          "port": "端口",
+          "use_ssl": "使用 HTTPS",
+          "verify_ssl": "验证 SSL 证书",
+          "router_mode": "运行模式（主路由 / 旁路由）"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "认证失败，请检查用户名密码",
+      "cannot_connect": "无法连接，请检查地址和 ubus 服务",
+      "unknown": "未知错误，请查看日志"
+    },
+    "abort": {
+      "already_configured": "该路由器已配置"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "iStoreOS 选项",
+        "description": "切换运行模式会重载集成，实体按主/旁路由重新生成。设备追踪基于路由器 ARP 表自动发现 LAN 客户端。",
+        "data": {
+          "scan_interval": "轮询间隔（秒）",
+          "router_mode": "运行模式（主路由 / 旁路由）",
+          "track_all": "自动追踪所有 LAN 客户端",
+          "offline_grace": "离线宽限期（分钟）"
+        }
+      }
+    }
+  },
+  "entity": {
+    "select": {
+      "router_mode": {
+        "name": "运行模式",
+        "state": {
+          "main": "主路由",
+          "side": "旁路由"
+        }
+      }
+    }
+  }
+}
