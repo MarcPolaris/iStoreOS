@@ -1,8 +1,14 @@
-"""iStoreOS Router 配置流程。"""
+"""iStoreOS Router 配置流程。
+
+- 首次配置即选运行模式（主路由 / 旁路由）
+- 选项页：扫描间隔、运行模式、追踪范围、离线宽限、服务勾选
+  （像 OpenWrt ubus 集成一样，勾哪些服务就出哪些开关/重启按钮）
+"""
 from __future__ import annotations
 
 from typing import Any
 
+import homeassistant.helpers.config_validation as cv
 import voluptuous as vol
 from homeassistant.config_entries import ConfigFlow, ConfigFlowResult, OptionsFlow
 from homeassistant.const import CONF_HOST, CONF_SCAN_INTERVAL
@@ -17,6 +23,7 @@ from .api import (
     IStoreOSError,
 )
 from .const import (
+    CONF_ENABLED_SERVICES,
     CONF_OFFLINE_GRACE,
     CONF_PASSWORD,
     CONF_PORT,
@@ -40,6 +47,10 @@ from .const import (
     LOGGER,
     MIN_SCAN_INTERVAL,
     ROUTER_MODE_LABELS,
+    SERVICE_WHITELIST,
+    SYSTEM_SERVICE_EXCLUDE,
+    norm_service,
+    service_label,
 )
 
 
@@ -92,6 +103,7 @@ class IStoreOSRouterConfigFlow(ConfigFlow, domain=DOMAIN):
                     CFG_SCAN_INTERVAL: DEFAULT_SCAN_INTERVAL,
                     CONF_TRACK_ALL: DEFAULT_TRACK_ALL,
                     CONF_OFFLINE_GRACE: DEFAULT_OFFLINE_GRACE,
+                    CONF_ENABLED_SERVICES: list(SERVICE_WHITELIST),
                 }
                 return self.async_create_entry(title=hostname, data=data, options=options)
 
@@ -118,23 +130,53 @@ class IStoreOSRouterConfigFlow(ConfigFlow, domain=DOMAIN):
     @staticmethod
     @callback
     def async_get_options_flow(config_entry):
-        return IStoreOSOptionsFlow(config_entry)
+        return IStoreOSOptionsFlow()
 
 
 class IStoreOSOptionsFlow(OptionsFlow):
-    """集成选项：扫描间隔、运行模式。"""
+    """集成选项（config_entry 由 HA 框架自动注入，不能手动赋值）。
 
-    def __init__(self, config_entry) -> None:
-        self.config_entry = config_entry
+    注意：HA 2025.3+ 的 OptionsFlow.config_entry 是只读属性，旧写法
+    ``__init__`` 里手动赋值会抛异常 -> 配置向导报 500。
+    """
+
+    async def _fetch_services(self) -> dict[str, str]:
+        """登录路由器拿实时服务列表（rc list），失败则退回默认白名单。"""
+        data = self.config_entry.data
+        try:
+            session = async_get_clientsession(
+                self.hass, verify_ssl=bool(data.get(CONF_VERIFY_SSL, True))
+            )
+            api = IStoreOSApi(
+                session,
+                data[CONF_HOST],
+                data.get(CONF_USERNAME, DEFAULT_USERNAME),
+                data[CONF_PASSWORD],
+                int(data.get(CONF_PORT, DEFAULT_PORT)),
+                bool(data.get(CONF_USE_SSL, False)),
+                bool(data.get(CONF_VERIFY_SSL, True)),
+                data.get(CONF_UBUS_PATH, DEFAULT_UBUS_PATH),
+            )
+            await api.login()
+            services = await api.get_services()
+            if services:
+                return {
+                    name: service_label(name)
+                    for name in sorted(services)
+                    if name not in SYSTEM_SERVICE_EXCLUDE
+                }
+        except Exception as err:  # noqa: BLE001
+            LOGGER.warning("选项页拉取服务列表失败，使用默认白名单: %s", err)
+        return {name: service_label(name) for name in sorted(SERVICE_WHITELIST)}
 
     async def async_step_init(self, user_input=None) -> ConfigFlowResult:
         errors: dict[str, str] = {}
         if user_input is not None:
-            new_mode_label = user_input.get(CONF_ROUTER_MODE)
             options = dict(self.config_entry.options)
             options[CFG_SCAN_INTERVAL] = int(
                 user_input.get(CFG_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)
             )
+            new_mode_label = user_input.get(CONF_ROUTER_MODE)
             if new_mode_label:
                 options[CONF_ROUTER_MODE] = ROUTER_MODE_BY_LABEL.get(
                     new_mode_label, DEFAULT_ROUTER_MODE
@@ -143,10 +185,25 @@ class IStoreOSOptionsFlow(OptionsFlow):
             options[CONF_OFFLINE_GRACE] = int(
                 user_input.get(CONF_OFFLINE_GRACE, DEFAULT_OFFLINE_GRACE)
             )
+            options[CONF_ENABLED_SERVICES] = list(
+                user_input.get(CONF_ENABLED_SERVICES) or []
+            )
             return self.async_create_entry(title="", data=options)
 
         cur_mode = self.config_entry.options.get(CONF_ROUTER_MODE, DEFAULT_ROUTER_MODE)
         cur_label = ROUTER_MODES.get(cur_mode, ROUTER_MODES[DEFAULT_ROUTER_MODE])
+        cur_enabled = self.config_entry.options.get(CONF_ENABLED_SERVICES)
+        if cur_enabled is None:
+            cur_enabled = list(SERVICE_WHITELIST)
+
+        service_options = await self._fetch_services()
+        # cv.multi_select 的 value 必须都在 options 里；按归一化名匹配，
+        # 让旧白名单写法（iptv_sniffer）对上真实服务名（iptv-sniffer）
+        by_norm = {norm_service(k): k for k in service_options}
+        cur_enabled = [
+            by_norm[norm_service(s)] for s in cur_enabled if norm_service(s) in by_norm
+        ]
+
         return self.async_show_form(
             step_id="init",
             data_schema=vol.Schema(
@@ -160,9 +217,14 @@ class IStoreOSOptionsFlow(OptionsFlow):
                     vol.Optional(CONF_ROUTER_MODE, default=cur_label): vol.In(
                         ROUTER_MODE_LABELS
                     ),
+                    vol.Optional(CONF_ENABLED_SERVICES, default=cur_enabled): cv.multi_select(
+                        service_options
+                    ),
                     vol.Optional(
                         CONF_TRACK_ALL,
-                        default=self.config_entry.options.get(CONF_TRACK_ALL, DEFAULT_TRACK_ALL),
+                        default=self.config_entry.options.get(
+                            CONF_TRACK_ALL, DEFAULT_TRACK_ALL
+                        ),
                     ): bool,
                     vol.Optional(
                         CONF_OFFLINE_GRACE,

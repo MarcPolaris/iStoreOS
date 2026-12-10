@@ -1,4 +1,4 @@
-"""iStoreOS Router 开关：服务启停 + 主路由 WiFi 开关。"""
+"""iStoreOS Router 开关：服务启停（按配置界面勾选）+ 主路由 WiFi 开关。"""
 from __future__ import annotations
 
 from homeassistant.components.switch import SwitchEntity
@@ -6,21 +6,21 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .const import SERVICE_LABELS
+from .const import service_label
 from .coordinator import IStoreOSCoordinator
-from .entity import IStoreOSEntity, maintenance_device, system_device
+from .entity import IStoreOSEntity, services_device, system_device
 
 
 async def async_setup_entry(
     hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
     coordinator: IStoreOSCoordinator = entry.runtime_data
-    data = coordinator.data or {}
     entities: list[SwitchEntity] = []
-    dev_maint = maintenance_device(coordinator)
+    dev_svc = services_device(coordinator)
 
-    for name in (data.get("services") or {}):
-        entities.append(ServiceSwitch(coordinator, name, dev_maint))
+    # 只出配置界面勾选的服务（已与路由器上实际存在取交集）
+    for name in coordinator.enabled_services:
+        entities.append(ServiceSwitch(coordinator, name, dev_svc))
 
     # 主路由才有无线
     if coordinator.is_main:
@@ -30,14 +30,14 @@ async def async_setup_entry(
 
 
 class ServiceSwitch(IStoreOSEntity, SwitchEntity):
-    """服务启停开关。"""
+    """服务启停开关（开=运行中）。"""
 
     _attr_icon = "mdi:power"
 
     def __init__(self, coordinator, name, dev) -> None:
         super().__init__(coordinator, f"svc_{name}", dev)
         self._name = name
-        self._attr_name = f"{SERVICE_LABELS.get(name.lower(), name)} 服务"
+        self._attr_name = service_label(name)
 
     @property
     def is_on(self) -> bool | None:

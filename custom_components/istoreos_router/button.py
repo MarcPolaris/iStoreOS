@@ -1,4 +1,4 @@
-"""iStoreOS Router 按钮：重启路由器 / 重启网络。"""
+"""iStoreOS Router 按钮：重启路由器 + 每个勾选服务的重启按钮。"""
 from __future__ import annotations
 
 from homeassistant.components.button import ButtonEntity
@@ -6,23 +6,28 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
+from .const import service_label
 from .coordinator import IStoreOSCoordinator
-from .entity import IStoreOSEntity, system_device
+from .entity import IStoreOSEntity, services_device, system_device
 
 
 async def async_setup_entry(
     hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
     coordinator: IStoreOSCoordinator = entry.runtime_data
-    async_add_entities(
-        [RebootButton(coordinator, system_device(coordinator))]
-    )
+    entities: list[ButtonEntity] = [
+        RebootButton(coordinator, system_device(coordinator))
+    ]
+    dev_svc = services_device(coordinator)
+    for name in coordinator.enabled_services:
+        entities.append(RestartServiceButton(coordinator, name, dev_svc))
+    async_add_entities(entities)
 
 
 class RebootButton(IStoreOSEntity, ButtonEntity):
     """重启路由器。"""
 
-    _attr_name = "重启路由器"
+    _attr_name = "重启设备"
     _attr_icon = "mdi:restart"
 
     def __init__(self, coordinator, dev) -> None:
@@ -30,3 +35,18 @@ class RebootButton(IStoreOSEntity, ButtonEntity):
 
     async def async_press(self) -> None:
         await self.coordinator.api.call("system", "reboot")
+
+
+class RestartServiceButton(IStoreOSEntity, ButtonEntity):
+    """重启单个服务。"""
+
+    _attr_icon = "mdi:restart"
+
+    def __init__(self, coordinator, name, dev) -> None:
+        super().__init__(coordinator, f"restart_{name}", dev)
+        self._name = name
+        self._attr_name = f"重启 {service_label(name)}"
+
+    async def async_press(self) -> None:
+        await self.coordinator.api.manage_service(self._name, "restart")
+        await self.coordinator.async_request_refresh()

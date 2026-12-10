@@ -19,8 +19,23 @@ from .const import (
     DEFAULT_UBUS_PATH,
     LOGGER,
     PROXY_PROCESS_KEYS,
-    SERVICE_WHITELIST,
+    is_real_service,
 )
+
+
+def _is_private_ip(ip: str) -> bool:
+    """RFC1918 / 环回 / 链路本地判断。"""
+    parts = ip.split(".")
+    if len(parts) != 4 or not all(p.isdigit() for p in parts):
+        return False
+    a, b = int(parts[0]), int(parts[1])
+    return (
+        a == 10
+        or a == 127
+        or (a == 172 and 16 <= b <= 31)
+        or (a == 192 and b == 168)
+        or (a == 169 and b == 254)
+    )
 
 
 class IStoreOSError(Exception):
@@ -238,13 +253,20 @@ class IStoreOSApi:
         return disks
 
     async def get_services(self) -> dict[str, dict[str, Any]]:
-        """service list + rc list 汇总服务运行状态。"""
+        """service list + rc list 汇总服务运行状态。
+
+        rc list 会把 /etc/init.d 下的备份文件（.apk-new / .bak-*）也列出来，
+        用 is_real_service 过滤；返回全部合法服务，具体出哪些实体由
+        配置界面勾选（CONF_ENABLED_SERVICES）决定。
+        """
         result: dict[str, dict[str, Any]] = {}
         try:
             rc = await self.call("rc", "list") or {}
         except IStoreOSApiError:
             rc = {}
         for name, meta in rc.items():
+            if not is_real_service(name):
+                continue
             result[name] = {
                 "enabled": bool(meta.get("enabled", False)),
                 "running": bool(meta.get("running", False)),
@@ -258,12 +280,8 @@ class IStoreOSApi:
             running = any(bool(i.get("running")) for i in instances.values())
             entry = result.setdefault(name, {"enabled": True, "running": False})
             entry["running"] = running
-        # 只保留白名单，避免几百个服务
-        return {
-            name: meta
-            for name, meta in result.items()
-            if name.lower() in SERVICE_WHITELIST
-        }
+        # 返回全部合法服务
+        return result
 
     async def manage_service(self, name: str, action: str) -> bool:
         """启停服务：走 ubus rc.init（action=start/stop/restart）。"""
@@ -336,6 +354,113 @@ class IStoreOSApi:
             return {"current": int(cur.strip()), "max": int(mx.strip())}
         except (ValueError, IStoreOSApiError):
             return {"current": 0, "max": 0}
+
+    # awk 预处理：只输出「私网 src -> 外网 dst」的去重源 IP。
+    # 不能直接 cat /proc/net/nf_conntrack（file.exec 报 Operation not
+    # supported，file.read 只有 4KB 会被截断），在路由器上先过滤，
+    # 输出只有几十字节，彻底绕开两个限制。
+    _AWK_CONNTRACK_CLIENTS = (
+        '{ src=""; dst=""'
+        '; for(i=1;i<=NF;i++){'
+        ' if(src=="" && $i ~ /^src=/) src=substr($i,5)'
+        '; else if(src!="" && $i ~ /^dst=/){ dst=substr($i,5); break }'
+        " }"
+        '; if(src=="") next'
+        '; split(src,a,".")'
+        '; if(a[1]=="192"&&a[2]=="168") priv=1'
+        '; else if(a[1]=="10") priv=1'
+        '; else if(a[1]=="172"&&a[2]>=16&&a[2]<=31) priv=1'
+        "; else next"
+        '; if(src ~ /\\.255$/) next'
+        '; split(dst,b,".")'
+        '; if(b[1]=="192"&&b[2]=="168") next'
+        '; else if(b[1]=="10") next'
+        '; else if(b[1]=="172"&&b[2]>=16&&b[2]<=31) next'
+        '; else if(b[1]=="127") next'
+        '; else if(b[1]>=224&&b[1]<=239) next'
+        '; if(!seen[src]++) print src'
+        " }"
+    )
+
+    async def get_conntrack_clients(self) -> set[str]:
+        """找出「真正经本机转发」的客户端 IP。
+
+        判据：conntrack 原始方向 src 是私网地址、dst 是非私网地址
+        （流量确实被路由转发出去了）。只连本机服务（DNS/AGH 等）的
+        设备 dst=本机，不算走旁路由。路由器自身接口 IP 由协调器剔除。
+        """
+        try:
+            out = await self.exec(
+                "/usr/bin/awk", self._AWK_CONNTRACK_CLIENTS, "/proc/net/nf_conntrack"
+            )
+            routed = {l.strip() for l in out.splitlines() if l.strip()}
+            if routed:
+                return routed
+            # awk 输出为空可能是确实没有转发流量，也可能是命令失败
+        except IStoreOSApiError as err:
+            LOGGER.debug("awk 读 conntrack 失败，退回 file.read: %s", err)
+        # 兜底：file.read（rpcd 限 4KB，只有部分数据）
+        raw = await self.read_file("/proc/net/nf_conntrack")
+        routed: set[str] = set()
+        for line in raw.splitlines():
+            if not line.startswith("ipv4"):
+                continue
+            src_pos = line.find("src=")
+            dst_pos = line.find("dst=")
+            if src_pos < 0 or dst_pos < 0:
+                continue
+            src = line[src_pos + 4:].split()[0]
+            dst = line[dst_pos + 4:].split()[0]
+            if not _is_private_ip(src) or _is_private_ip(dst):
+                continue
+            dst_parts = dst.split(".")
+            dst_a = int(dst_parts[0]) if dst_parts[0].isdigit() else 0
+            if 224 <= dst_a <= 239 or src.endswith(".255"):
+                continue
+            if src.startswith("127.") or src == self.host:
+                continue
+            routed.add(src)
+        return routed
+
+    async def read_file(self, path: str) -> str:
+        """file.read 读文件（文本或 base64 都能解），失败返回空串。"""
+        try:
+            result = await self.call("file", "read", {"path": path}) or {}
+        except IStoreOSApiError as err:
+            LOGGER.debug("file.read %s 失败: %s", path, err)
+            return ""
+        data = result.get("data") if isinstance(result, dict) else None
+        if data is None:
+            return ""
+        if isinstance(data, bytes):
+            return data.decode(errors="ignore")
+        if isinstance(data, str):
+            # rpcd 返回 base64 时带 encoding 字段
+            if result.get("encoding") == "base64":
+                import base64
+
+                try:
+                    return base64.b64decode(data).decode(errors="ignore")
+                except Exception:  # noqa: BLE001
+                    return ""
+            return data
+        return ""
+
+    async def get_cpu_times(self) -> tuple[int, int] | None:
+        """读 /proc/stat 第一行 cpu 时间（busy/total），用于两次轮询算 CPU 使用率。"""
+        try:
+            out = await self.exec("/bin/cat", "/proc/stat")
+        except IStoreOSApiError:
+            return None
+        for line in out.splitlines():
+            if line.startswith("cpu "):
+                parts = [int(x) for x in line.split()[1:] if x.isdigit()]
+                if len(parts) >= 5:
+                    total = sum(parts)
+                    idle = parts[3] + (parts[4] if len(parts) > 4 else 0)
+                    return (total, idle)
+                return None
+        return None
 
     async def get_proxy_status(self) -> dict[str, bool]:
         """通过服务运行状态判断代理插件是否在跑（比进程 grep 更可靠）。"""
