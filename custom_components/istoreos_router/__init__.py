@@ -1,0 +1,184 @@
+"""iStoreOS 集成入口。"""
+from __future__ import annotations
+
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import CONF_HOST, CONF_SCAN_INTERVAL
+from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ConfigEntryNotReady
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
+
+from .api import (
+    IStoreOSApi,
+    IStoreOSAuthError,
+    IStoreOSConnectionError,
+    IStoreOSError,
+)
+from .const import (
+    CONF_PASSWORD,
+    CONF_PORT,
+    CONF_UBUS_PATH,
+    CONF_USE_SSL,
+    CONF_USERNAME,
+    CONF_VERIFY_SSL,
+    DEFAULT_PORT,
+    DEFAULT_SCAN_INTERVAL,
+    DEFAULT_UBUS_PATH,
+    DEFAULT_USERNAME,
+    DOMAIN,
+    MAIN_ONLY_UNIQUE_SUFFIXES,
+    PLATFORMS,
+)
+from .coordinator import IStoreOSCoordinator
+from .entity import (
+    clients_device,
+    interfaces_device,
+    maintenance_device,
+    proxy_device,
+    storage_device,
+)
+
+IStoreOSConfigEntry = ConfigEntry[IStoreOSCoordinator]
+
+SUB_DEVICE_BUILDERS = (
+    interfaces_device,
+    storage_device,
+    maintenance_device,
+    clients_device,
+    proxy_device,
+)
+
+
+async def async_setup_entry(hass: HomeAssistant, entry: IStoreOSConfigEntry) -> bool:
+    """建立 API / 协调器并转发各平台。"""
+    host = entry.data[CONF_HOST]
+    username = entry.data.get(CONF_USERNAME, DEFAULT_USERNAME)
+    password = entry.data[CONF_PASSWORD]
+    port = int(entry.data.get(CONF_PORT, DEFAULT_PORT))
+    use_ssl = bool(entry.data.get(CONF_USE_SSL, False))
+    verify_ssl = bool(entry.data.get(CONF_VERIFY_SSL, True))
+    ubus_path = entry.data.get(CONF_UBUS_PATH, DEFAULT_UBUS_PATH)
+
+    session = async_get_clientsession(hass, verify_ssl=verify_ssl)
+    api = IStoreOSApi(
+        session, host, username, password, port, use_ssl, verify_ssl, ubus_path
+    )
+    try:
+        await api.login()
+    except IStoreOSAuthError as err:
+        raise ConfigEntryNotReady(f"iStoreOS 认证失败: {err}") from err
+    except IStoreOSConnectionError as err:
+        raise ConfigEntryNotReady(f"无法连接 iStoreOS: {err}") from err
+    except IStoreOSError as err:
+        raise ConfigEntryNotReady(f"iStoreOS 初始化失败: {err}") from err
+
+    scan_interval = int(
+        entry.options.get(CONF_SCAN_INTERVAL)
+        or entry.data.get(CONF_SCAN_INTERVAL)
+        or DEFAULT_SCAN_INTERVAL
+    )
+    coordinator = IStoreOSCoordinator(hass, entry, api, scan_interval)
+    await coordinator.async_config_entry_first_refresh()
+    entry.runtime_data = coordinator
+
+    # 先落地主设备，子设备 via_device_id 需要它的 id
+    device_registry = dr.async_get(hass)
+    hub = device_registry.async_get_or_create(
+        config_entry_id=entry.entry_id,
+        identifiers={(DOMAIN, host)},
+        name="系统概览",
+        manufacturer="iStoreOS",
+        model=coordinator.model,
+        sw_version=coordinator.sw_version,
+        configuration_url=f"http://{host}",
+    )
+    coordinator.device_id = hub.id
+
+    # 预建子设备（即使某子设备暂时无实体，也保留分组；空壳在末尾清理）
+    for builder in SUB_DEVICE_BUILDERS:
+        info = builder(coordinator)
+        device_registry.async_get_or_create(
+            config_entry_id=entry.entry_id,
+            identifiers=info["identifiers"],
+            name=info.get("name"),
+            manufacturer=info.get("manufacturer"),
+            model=info.get("model"),
+            via_device_id=coordinator.device_id,
+        )
+
+    # 配置条目标题固定为 iStoreOS（Companion App 的「中枢」分组标题）
+    if entry.title != "iStoreOS":
+        hass.config_entries.async_update_entry(entry, title="iStoreOS")
+
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+
+    # 清理残留实体（模式切换专属 + 已不存在的磁盘挂载点），避免前端 unavailable
+    _cleanup_stale_entities(hass, entry, coordinator)
+
+    # 清理无实体的空壳子设备
+    _cleanup_empty_subdevices(hass, entry, coordinator)
+
+    entry.async_on_unload(entry.add_update_listener(_async_reload))
+    return True
+
+
+def _cleanup_stale_entities(
+    hass: HomeAssistant, entry: IStoreOSConfigEntry, coordinator: IStoreOSCoordinator
+) -> None:
+    """删除不属于当前模式/当前磁盘列表的残留实体。"""
+    reg = er.async_get(hass)
+    data = coordinator.data or {}
+    valid_mounts = {d["mount"] for d in (data.get("disks") or [])}
+    disk_prefix = f"{DOMAIN}_{coordinator.host}_disk_"
+    disk_keys = ("percent", "total", "used", "free")
+    for ent in list(er.async_entries_for_config_entry(reg, entry.entry_id)):
+        uid = ent.unique_id
+        if not coordinator.is_main and any(
+            uid.endswith(sfx) for sfx in MAIN_ONLY_UNIQUE_SUFFIXES
+        ):
+            reg.async_remove(ent.entity_id)
+            continue
+        # 磁盘实体：只保留当前挂载点 + 新格式(percent/total/used/free)，
+        # 旧格式 _pct 与已消失挂载点一律清掉（否则前端一堆 unavailable）
+        if uid.startswith(disk_prefix):
+            tail = uid[len(disk_prefix):]
+            keep = False
+            for key in disk_keys:
+                sfx = f"_{key}"
+                if tail.endswith(sfx):
+                    if tail[:-len(sfx)] in valid_mounts:
+                        keep = True
+                    break
+            if not keep:
+                reg.async_remove(ent.entity_id)
+
+
+def _cleanup_empty_subdevices(
+    hass: HomeAssistant, entry: IStoreOSConfigEntry, coordinator: IStoreOSCoordinator
+) -> None:
+    """删除没有任何实体的空壳子设备（如主路由模式下无代理设备）。"""
+    registry = dr.async_get(hass)
+    entity_registry = er.async_get(hass)
+    used = {
+        ent.device_id
+        for ent in er.async_entries_for_config_entry(entity_registry, entry.entry_id)
+        if ent.device_id
+    }
+    host = coordinator.host
+    for device in list(dr.async_entries_for_config_entry(registry, entry.entry_id)):
+        if device.id == coordinator.device_id or device.id in used:
+            continue
+        if any(
+            ident[0] == DOMAIN and ident[1].startswith(f"{host}_")
+            for ident in device.identifiers
+        ):
+            registry.async_remove_device(device.id)
+
+
+async def _async_reload(hass: HomeAssistant, entry: IStoreOSConfigEntry) -> None:
+    await hass.config_entries.async_reload(entry.entry_id)
+
+
+async def async_unload_entry(hass: HomeAssistant, entry: IStoreOSConfigEntry) -> bool:
+    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
