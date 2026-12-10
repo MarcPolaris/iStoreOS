@@ -199,8 +199,8 @@ async def async_setup_entry(
         for key, label, unit, icon in (
             ("rx_bytes", "接收流量", "B", "mdi:download"),
             ("tx_bytes", "发送流量", "B", "mdi:upload"),
-            ("rx_packets", "接收包", None, "mdi:packet"),
-            ("tx_packets", "发送包", None, "mdi:packet"),
+            ("rx_packets", "接收包", None, "mdi:download-network-outline"),
+            ("tx_packets", "发送包", None, "mdi:upload-network-outline"),
             ("rx_errors", "接收错误", None, "mdi:alert-circle"),
             ("tx_errors", "发送错误", None, "mdi:alert-circle"),
         ):

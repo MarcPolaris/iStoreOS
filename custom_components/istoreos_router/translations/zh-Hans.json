@@ -38,16 +38,5 @@
         }
       }
     }
-  },
-  "entity": {
-    "select": {
-      "router_mode": {
-        "name": "运行模式",
-        "state": {
-          "main": "主路由",
-          "side": "旁路由"
-        }
-      }
-    }
   }
 }
