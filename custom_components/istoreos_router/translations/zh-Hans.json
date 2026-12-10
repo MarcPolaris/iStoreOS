@@ -28,11 +28,12 @@
     "step": {
       "init": {
         "title": "iStoreOS 选项",
-        "description": "切换运行模式会重载集成，实体按主/旁路由重新生成。设备追踪基于路由器 ARP 表自动发现 LAN 客户端。",
+        "description": "切换运行模式会重载集成，实体按主/旁路由重新生成。设备追踪默认只显示真正走旁路由（经它转发上网）的设备；勾选哪些服务就出哪些服务开关和重启按钮。",
         "data": {
           "scan_interval": "轮询间隔（秒）",
           "router_mode": "运行模式（主路由 / 旁路由）",
-          "track_all": "自动追踪所有 LAN 客户端",
+          "enabled_services": "服务控制（勾选需要开关/重启按钮的服务）",
+          "track_all": "追踪所有 ARP 设备（不按是否走旁路由过滤）",
           "offline_grace": "离线宽限期（分钟）"
         }
       }

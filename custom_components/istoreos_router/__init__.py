@@ -34,8 +34,7 @@ from .coordinator import IStoreOSCoordinator
 from .entity import (
     clients_device,
     interfaces_device,
-    maintenance_device,
-    proxy_device,
+    services_device,
     storage_device,
 )
 
@@ -44,9 +43,8 @@ IStoreOSConfigEntry = ConfigEntry[IStoreOSCoordinator]
 SUB_DEVICE_BUILDERS = (
     interfaces_device,
     storage_device,
-    maintenance_device,
+    services_device,
     clients_device,
-    proxy_device,
 )
 
 
@@ -126,11 +124,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: IStoreOSConfigEntry) -> 
 def _cleanup_stale_entities(
     hass: HomeAssistant, entry: IStoreOSConfigEntry, coordinator: IStoreOSCoordinator
 ) -> None:
-    """删除不属于当前模式/当前磁盘列表的残留实体。"""
+    """删除不属于当前模式/当前磁盘列表/当前勾选服务的残留实体。"""
     reg = er.async_get(hass)
     data = coordinator.data or {}
     valid_mounts = {d["mount"] for d in (data.get("disks") or [])}
-    disk_prefix = f"{DOMAIN}_{coordinator.host}_disk_"
+    enabled = set(coordinator.enabled_services)
+    host = coordinator.host
+    base = f"{DOMAIN}_{host}_"
+    disk_prefix = f"{base}disk_"
+    svc_prefix = f"{base}svc_"
+    restart_prefix = f"{base}restart_"
     disk_keys = ("percent", "total", "used", "free")
     for ent in list(er.async_entries_for_config_entry(reg, entry.entry_id)):
         uid = ent.unique_id
@@ -139,8 +142,18 @@ def _cleanup_stale_entities(
         ):
             reg.async_remove(ent.entity_id)
             continue
-        # 磁盘实体：只保留当前挂载点 + 新格式(percent/total/used/free)，
-        # 旧格式 _pct 与已消失挂载点一律清掉（否则前端一堆 unavailable）
+        # 旧的「代理状态」传感器已并入服务开关状态，清掉
+        if uid.startswith(f"{base}proxy_"):
+            reg.async_remove(ent.entity_id)
+            continue
+        # 服务开关/重启按钮：只保留当前勾选的服务
+        if uid.startswith(svc_prefix) and uid[len(svc_prefix):] not in enabled:
+            reg.async_remove(ent.entity_id)
+            continue
+        if uid.startswith(restart_prefix) and uid[len(restart_prefix):] not in enabled:
+            reg.async_remove(ent.entity_id)
+            continue
+        # 磁盘实体：只保留当前挂载点 + 新格式，旧格式与已消失挂载点清掉
         if uid.startswith(disk_prefix):
             tail = uid[len(disk_prefix):]
             keep = False

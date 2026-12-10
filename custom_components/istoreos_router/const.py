@@ -32,15 +32,16 @@ DEFAULT_UBUS_PATH: Final = "/ubus"
 CONF_SCAN_INTERVAL: Final = "scan_interval"
 CONF_ROUTER_MODE: Final = "router_mode"
 CONF_TRACKERS: Final = "trackers"              # 手动指定追踪的终端 {mac: {name}}
-CONF_TRACK_ALL: Final = "track_all"            # 自动追踪 ARP 表里所有 LAN 客户端
+CONF_TRACK_ALL: Final = "track_all"            # 追踪所有 ARP 设备（默认只追踪真正走旁路由的）
 CONF_OFFLINE_GRACE: Final = "offline_grace"    # 终端离线宽限（分钟）
 CONF_LAN_DEVICES: Final = "lan_devices"        # LAN 接口白名单（逗号分隔），留空自动识别
+CONF_ENABLED_SERVICES: Final = "enabled_services"  # 配置界面勾选的服务列表
 
 DEFAULT_USERNAME: Final = "root"
 DEFAULT_PORT: Final = 80
 DEFAULT_SCAN_INTERVAL: Final = 15
 MIN_SCAN_INTERVAL: Final = 5
-DEFAULT_TRACK_ALL: Final = True
+DEFAULT_TRACK_ALL: Final = False   # 默认只追踪真正走旁路由（conntrack 有转发记录）的设备
 DEFAULT_OFFLINE_GRACE: Final = 10
 
 # ---------------------------------------------------------------------------
@@ -61,6 +62,7 @@ DEFAULT_ROUTER_MODE: Final = MODE_SIDE
 # ---------------------------------------------------------------------------
 # 服务开关白名单：用户点名的插件/常用服务（避免几百个服务实体爆炸）
 # ---------------------------------------------------------------------------
+# 服务默认勾选白名单（配置界面可自由增删，勾什么就出什么开关/重启按钮）
 SERVICE_WHITELIST: Final = (
     "openclash",
     "passwall",
@@ -70,8 +72,6 @@ SERVICE_WHITELIST: Final = (
     "dockerd",
     "samba4",
     "ttyd",
-    "rpcd",
-    "wpad",
     "miniupnpd",
     "rtp2httpd",
     "tvodweb",
@@ -83,7 +83,7 @@ SERVICE_WHITELIST: Final = (
     "cron",
 )
 
-# 服务别名 -> 显示中文名（照 iStoreOS 管理界面/插件名）
+# 服务别名 -> 显示中文名（照 iStoreOS 管理界面/插件名，查不到时显示原名）
 SERVICE_LABELS: Final = {
     "openclash": "OpenClash",
     "passwall": "PassWall",
@@ -91,20 +91,87 @@ SERVICE_LABELS: Final = {
     "nikki": "Nikki",
     "adguardhome": "AdGuard Home",
     "dockerd": "Docker",
-    "samba4": "Samba 文件共享",
-    "ttyd": "TTYD 终端",
+    "docker": "Docker",
+    "dockerman": "Dockerman JS",
+    "samba4": "网络共享",
+    "ttyd": "终端",
     "rpcd": "RPC 服务",
     "wpad": "无线认证",
-    "miniupnpd": "UPnP",
-    "rtp2httpd": "RTP2HTTPD",
-    "tvodweb": "TVOD",
-    "iptv_sniffer": "IPTV 嗅探",
-    "ddnsto": "DDNSTO",
-    "linkease": "联想极空间",
+    "miniupnpd": "UPnP IGD 和 PCP",
+    "rtp2httpd": "rtp2httpd",
+    "tvodweb": "IPTV Catchup",
+    "iptv_sniffer": "IPTV Sniffer Web",
+    "iptv-sniffer": "IPTV Sniffer Web",
+    "ddnsto": "DDNSTO 远程控制",
+    "linkease": "易有云",
     "dnsmasq": "DNS / DHCP",
     "firewall": "防火墙",
     "cron": "计划任务",
+    "lucky": "Lucky",
+    "sunpanel": "SunPanel",
+    "homebox": "Homebox",
+    "oaf": "OAF 行为管理",
+    "fastnet": "FastNet",
+    "ddnsgo": "动态 DNS",
+    "hd-idle": "硬盘休眠",
+    "hd_idle": "硬盘休眠",
+    "nut": "UPS 管理",
+    "airconnect": "AirConnect",
+    "etherwake": "网络唤醒",
+    "catchup2httpd": "IPTV Catchup 回看",
 }
+
+
+def service_label(name: str) -> str:
+    """查服务显示名：兼容连字符/下划线两种写法，查不到显示原名。"""
+    low = name.lower()
+    if low in SERVICE_LABELS:
+        return SERVICE_LABELS[low]
+    alt = low.replace("-", "_")
+    if alt in SERVICE_LABELS:
+        return SERVICE_LABELS[alt]
+    alt = low.replace("_", "-")
+    if alt in SERVICE_LABELS:
+        return SERVICE_LABELS[alt]
+    return name
+
+
+def norm_service(name: str) -> str:
+    """服务名归一化（连字符/下划线等价），用于匹配白名单。"""
+    return name.strip().lower().replace("-", "_")
+
+
+def is_real_service(name: str) -> bool:
+    """rc list 会把 /etc/init.d 里的备份文件/临时文件也列出来，过滤掉。
+
+    合法服务名只有字母数字、连字符、下划线，不含点号。
+    """
+    return bool(name) and not name.startswith(".") and "." not in name
+
+
+# 纯系统启动脚本，不给控制开关（没有让用户开关它们的需求）
+SYSTEM_SERVICE_EXCLUDE: Final = frozenset(
+    {
+        "boot",
+        "done",
+        "log",
+        "sysfixtime",
+        "sysctl",
+        "umount",
+        "mount",
+        "await_fstab",
+        "fstab",
+        "blockmount",
+        "fix_luci_lang",
+        "gpio_switch",
+        "led",
+        "cpufreq",
+        "debug",
+        "kmods",
+        "kmods-unload",
+        "boot",
+    }
+)
 
 # 代理进程检测关键字（iStoreOS_Flow 采集思路）
 PROXY_PROCESS_KEYS: Final = ("clash", "passwall", "nikki", "sing-box", "xray")

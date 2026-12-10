@@ -1,12 +1,11 @@
-"""实体基类与设备信息（iKuai 式子设备分组架构）。
+"""实体基类与设备信息（子设备分组架构）。
 
-一个集成分成多个逻辑子设备，前端像 iKuai 那样按「中枢」分组展示：
+一个集成分成多个子设备，前端按「中枢」分组展示：
 - 系统概览（主设备 / hub）
-- 网络接口 Interface Monitor
-- 存储 Storage
-- 系统管理 Maintenance
+- 网络接口 Interface Monitor（所有网口实体放一组）
+- 存储 Storage（所有挂载点放一起）
+- 服务 Services（用户勾选的服务开关/重启按钮 + 重启设备）
 - 终端监控 LAN clients
-- 代理 Proxy
 所有子设备通过 via_device_id 挂到主设备。
 """
 from __future__ import annotations
@@ -58,25 +57,20 @@ def system_device(coordinator: IStoreOSCoordinator) -> DeviceInfo:
 
 
 def interfaces_device(coordinator: IStoreOSCoordinator) -> DeviceInfo:
+    """网络接口：所有网口的连接/速率/流量实体放同一个设备。"""
     return _base(coordinator, "interfaces", "网络接口", "Interface Monitor")
 
 
-def storage_device(coordinator: IStoreOSCoordinator, mount: str | None = None) -> DeviceInfo:
-    """存储：整体一个设备；挂载点多了再按需拆。"""
-    if mount:
-        label = "系统盘" if mount == "/" else mount
-        return _base(coordinator, f"disk_{mount}", f"存储 {label}", "Disk Monitor")
+def storage_device(coordinator: IStoreOSCoordinator) -> DeviceInfo:
+    """存储：所有挂载点放同一个设备。"""
     return _base(coordinator, "storage", "存储", "Storage Monitor")
 
 
-def maintenance_device(coordinator: IStoreOSCoordinator) -> DeviceInfo:
-    return _base(coordinator, "maintenance", "系统管理", "Maintenance")
+def services_device(coordinator: IStoreOSCoordinator) -> DeviceInfo:
+    """服务：所有服务开关/重启按钮/代理状态/重启设备。"""
+    return _base(coordinator, "services", "服务", "Services")
 
 
 def clients_device(coordinator: IStoreOSCoordinator) -> DeviceInfo:
-    """终端监控：在线终端数 + 设备追踪器，数据源都是 ARP 表。"""
-    return _base(coordinator, "clients", "终端监控", "LAN / Wi-Fi clients")
-
-
-def proxy_device(coordinator: IStoreOSCoordinator) -> DeviceInfo:
-    return _base(coordinator, "proxy", "代理", "Proxy Monitor")
+    """终端监控：接入设备追踪器 + 在线终端数。"""
+    return _base(coordinator, "clients", "终端监控", "LAN clients")

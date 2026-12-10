@@ -45,18 +45,19 @@ async def async_setup_entry(
         if new_entities:
             async_add_entities(new_entities, True)
 
-        # 移除不再需要追踪的实体（配置改名单/关自动追踪后）
+        # 移除不再需要追踪的实体（配置改名单/过滤策略变化后）
+        # 兼容两种历史 unique_id：v1.0 裸 MAC、v1.1+ 的 DOMAIN_host_track_ 前缀
         registry = er.async_get(hass)
+        prefix = f"{DOMAIN}_{coordinator.host}_track_"
         for entity in er.async_entries_for_config_entry(registry, entry.entry_id):
-            if entity.domain != "device_tracker":
+            if not entity.entity_id.startswith("device_tracker."):
                 continue
-            prefix = f"{DOMAIN}_{coordinator.host}_track_"
-            if entity.unique_id.startswith(prefix):
-                suffix = entity.unique_id[len(prefix):]
-                if suffix not in wanted_macs:
-                    LOGGER.debug("移除已取消追踪的终端 %s", entity.entity_id)
-                    registry.async_remove(entity.entity_id)
-                    added.discard(entity.unique_id)
+            uid = entity.unique_id
+            candidate = uid[len(prefix):] if uid.startswith(prefix) else uid
+            if normalize_mac(candidate) not in wanted_macs:
+                LOGGER.debug("移除已取消追踪的终端 %s", entity.entity_id)
+                registry.async_remove(entity.entity_id)
+                added.discard(uid)
 
     _sync()
     entry.async_on_unload(coordinator.async_add_listener(_sync))
