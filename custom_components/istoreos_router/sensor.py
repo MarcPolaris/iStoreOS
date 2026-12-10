@@ -47,7 +47,7 @@ SYSTEM_SENSORS: tuple[IStoreOSSensorDescription, ...] = (
         value_fn=lambda d: d["system"].get("uptime", 0),
     ),
     IStoreOSSensorDescription(
-        key="cpu_pct", name="CPU 使用率", icon="mdi:cpu",
+        key="cpu_pct", name="CPU 使用率", icon="mdi:cpu-64-bit",
         native_unit_of_measurement="%",
         state_class=SensorStateClass.MEASUREMENT,
         value_fn=lambda d: d["system"].get("cpu_pct"),
