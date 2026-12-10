@@ -373,6 +373,10 @@ class IStoreOSApi:
         "; else next"
         '; if(src ~ /\\.255$/) next'
         '; split(dst,b,".")'
+        # 广播/组播目的地址是设备发现协议（摄像头/打印机探测），
+        # 不是真正的转发流量，必须排除——否则 .123/.130 这类
+        # 不走旁路由的设备会被误判进来
+        '; if(dst ~ /\\.255$/) next'
         '; if(b[1]=="192"&&b[2]=="168") next'
         '; else if(b[1]=="10") next'
         '; else if(b[1]=="172"&&b[2]>=16&&b[2]<=31) next'
@@ -415,7 +419,7 @@ class IStoreOSApi:
                 continue
             dst_parts = dst.split(".")
             dst_a = int(dst_parts[0]) if dst_parts[0].isdigit() else 0
-            if 224 <= dst_a <= 239 or src.endswith(".255"):
+            if dst_a >= 224 or dst.endswith(".255") or src.endswith(".255"):
                 continue
             if src.startswith("127.") or src == self.host:
                 continue
