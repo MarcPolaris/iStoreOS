@@ -13,6 +13,14 @@
           "verify_ssl": "验证 SSL 证书",
           "router_mode": "运行模式（主路由 / 旁路由）"
         }
+      },
+      "reauth_confirm": {
+        "title": "重新认证 iStoreOS",
+        "description": "ubus 登录失败，通常是路由器密码变更。请填写 {host}:{port} 当前的用户名和密码，其它设置保持不变。",
+        "data": {
+          "username": "用户名",
+          "password": "密码"
+        }
       }
     },
     "error": {
@@ -21,7 +29,9 @@
       "unknown": "未知错误，请查看日志"
     },
     "abort": {
-      "already_configured": "该路由器已配置"
+      "already_configured": "该路由器已配置",
+      "reauth_successful": "重新认证成功",
+      "reauth_failed": "重新认证失败：找不到原集成配置"
     }
   },
   "options": {

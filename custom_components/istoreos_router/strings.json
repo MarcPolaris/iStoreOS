@@ -13,6 +13,14 @@
           "verify_ssl": "Verify SSL certificate",
           "router_mode": "Router mode (main router / side router)"
         }
+      },
+      "reauth_confirm": {
+        "title": "Re-authenticate iStoreOS",
+        "description": "ubus login failed, usually because the router password changed. Enter the current username and password for {host}:{port}; other settings stay unchanged.",
+        "data": {
+          "username": "Username",
+          "password": "Password"
+        }
       }
     },
     "error": {
@@ -21,7 +29,9 @@
       "unknown": "Unknown error, please check the logs"
     },
     "abort": {
-      "already_configured": "This router is already configured"
+      "already_configured": "This router is already configured",
+      "reauth_successful": "Re-authentication successful",
+      "reauth_failed": "Re-authentication failed: the original config entry was not found"
     }
   },
   "options": {

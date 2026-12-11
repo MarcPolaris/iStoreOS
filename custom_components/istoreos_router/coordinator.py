@@ -16,7 +16,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .api import IStoreOSApi, IStoreOSError
+from .api import IStoreOSApi, IStoreOSAuthError, IStoreOSError
 from .const import (
     CONF_CLIENTS_SCAN_INTERVAL,
     CONF_ENABLED_GROUPS,
@@ -83,6 +83,7 @@ class IStoreOSCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._prev_cpu: tuple[int, int] | None = None
         self._tier_last: dict[str, float] = {}
         self._frag: dict[str, dict[str, Any]] = {}
+        self._reauth_started = False
         # 协调器心跳取两档中较快的间隔；各档内部自行判断是否到点采集
         self.update_interval = timedelta(
             seconds=min(self.system_interval, self.clients_interval)
@@ -91,6 +92,14 @@ class IStoreOSCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     @property
     def is_main(self) -> bool:
         return self.mode == MODE_MAIN
+
+    def _start_reauth(self) -> None:
+        """密码失效时拉起重新认证流程（一次失效只拉一次，成功后复位）。"""
+        if self._reauth_started:
+            return
+        self._reauth_started = True
+        LOGGER.warning("iStoreOS ubus 登录失败，已触发重新认证流程")
+        self.entry.async_start_reauth(self.hass)
 
     @property
     def device_name(self) -> str:
@@ -313,12 +322,18 @@ class IStoreOSCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     "arp_total": len(arp_clients),
                 }
 
+        except IStoreOSAuthError as err:
+            # 路由器改了密码导致 ubus 登录失败：拉起重新认证，让用户只改密码，
+            # 不用删掉集成重建（此前只会一直抛 UpdateFailed，实体永久不可用）
+            self._start_reauth()
+            raise UpdateFailed(f"认证失败: {err}") from err
         except IStoreOSError as err:
             raise UpdateFailed(f"采集失败: {err}") from err
         except Exception as err:  # noqa: BLE001
             raise UpdateFailed(f"采集异常: {err}") from err
 
         # 全部成功才落缓存，失败时 HA 保留上一轮完整数据
+        self._reauth_started = False
         self._frag = frag
         sys = frag.get("system", {})
         ifs = frag.get("interfaces", {})

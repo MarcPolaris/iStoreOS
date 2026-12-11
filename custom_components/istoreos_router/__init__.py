@@ -4,7 +4,7 @@ from __future__ import annotations
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST, CONF_SCAN_INTERVAL
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import ConfigEntryNotReady
+from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
@@ -58,7 +58,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: IStoreOSConfigEntry) -> 
     try:
         await api.login()
     except IStoreOSAuthError as err:
-        raise ConfigEntryNotReady(f"iStoreOS 认证失败: {err}") from err
+        # 认证失败不是「等待重试」而是「要用户改密码」：抛 ConfigEntryAuthFailed
+        # 后 HA 会直接拉起重新认证流程（config_entries 内部调
+        # async_start_reauth_if_available），而不是每 5 秒重试到天荒地老
+        raise ConfigEntryAuthFailed(f"iStoreOS 认证失败: {err}") from err
     except IStoreOSConnectionError as err:
         raise ConfigEntryNotReady(f"无法连接 iStoreOS: {err}") from err
     except IStoreOSError as err:
