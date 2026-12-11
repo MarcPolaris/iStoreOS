@@ -1,0 +1,33 @@
+name: Translation parity
+
+# Catches drift between strings.json (the English source Home Assistant
+# validates) and every translations/*.json file: missing or unexpected keys,
+# broken {"name": ...} shapes, mismatched {placeholders}, empty strings.
+on:
+  push:
+    paths:
+      - "custom_components/istoreos_router/strings.json"
+      - "custom_components/istoreos_router/translations/**"
+      - "scripts/check_translation_parity.py"
+      - ".github/workflows/translation-parity.yml"
+  pull_request:
+    paths:
+      - "custom_components/istoreos_router/strings.json"
+      - "custom_components/istoreos_router/translations/**"
+      - "scripts/check_translation_parity.py"
+      - ".github/workflows/translation-parity.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  parity:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Check translation parity
+        run: python3 scripts/check_translation_parity.py
