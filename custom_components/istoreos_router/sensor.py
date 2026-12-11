@@ -33,6 +33,7 @@ from .const import (
 from .coordinator import IStoreOSCoordinator
 from .entity import (
     IStoreOSEntity,
+    pick,
     clients_device,
     interfaces_device,
     storage_device,
@@ -43,6 +44,7 @@ from .entity import (
 @dataclass(frozen=True, kw_only=True)
 class IStoreOSSensorDescription(SensorEntityDescription):
     value_fn: Callable[[dict[str, Any]], Any]
+    name_en: str | None = None
 
 
 def _format_duration(seconds: Any) -> str | None:
@@ -65,122 +67,122 @@ def _format_duration(seconds: Any) -> str | None:
 
 SYSTEM_SENSORS: tuple[IStoreOSSensorDescription, ...] = (
     IStoreOSSensorDescription(
-        key="uptime", name="运行时长", icon="mdi:clock-outline",
+        key="uptime", name="运行时长", name_en="Uptime", icon="mdi:clock-outline",
         value_fn=lambda d: _format_duration(d["system"].get("uptime", 0)),
     ),
     IStoreOSSensorDescription(
-        key="cpu_pct", name="CPU 使用率", icon="mdi:cpu-64-bit",
+        key="cpu_pct", name="CPU 使用率", name_en="CPU usage", icon="mdi:cpu-64-bit",
         native_unit_of_measurement="%",
         state_class=SensorStateClass.MEASUREMENT,
         value_fn=lambda d: d["system"].get("cpu_pct"),
     ),
     IStoreOSSensorDescription(
-        key="load_1m", name="1 分钟负载", icon="mdi:chart-line",
+        key="load_1m", name="1 分钟负载", name_en="1-minute load", icon="mdi:chart-line",
         state_class=SensorStateClass.MEASUREMENT,
         value_fn=lambda d: d["system"].get("load_1m", 0),
     ),
     IStoreOSSensorDescription(
-        key="load_5m", name="5 分钟负载", icon="mdi:chart-line",
+        key="load_5m", name="5 分钟负载", name_en="5-minute load", icon="mdi:chart-line",
         state_class=SensorStateClass.MEASUREMENT,
         value_fn=lambda d: d["system"].get("load_5m", 0),
     ),
     IStoreOSSensorDescription(
-        key="load_15m", name="15 分钟负载", icon="mdi:chart-line",
+        key="load_15m", name="15 分钟负载", name_en="15-minute load", icon="mdi:chart-line",
         state_class=SensorStateClass.MEASUREMENT,
         value_fn=lambda d: d["system"].get("load_15m", 0),
     ),
     IStoreOSSensorDescription(
-        key="memory_pct", name="内存使用率", icon="mdi:memory",
+        key="memory_pct", name="内存使用率", name_en="Memory usage", icon="mdi:memory",
         native_unit_of_measurement="%",
         state_class=SensorStateClass.MEASUREMENT,
         value_fn=lambda d: d["system"].get("memory_pct", 0),
     ),
     IStoreOSSensorDescription(
-        key="memory_total", name="总内存", icon="mdi:memory",
+        key="memory_total", name="总内存", name_en="Total memory", icon="mdi:memory",
         device_class=SensorDeviceClass.DATA_SIZE,
         native_unit_of_measurement="B",
         suggested_display_precision=2,
         value_fn=lambda d: d["system"].get("memory_total", 0),
     ),
     IStoreOSSensorDescription(
-        key="memory_free", name="可用内存", icon="mdi:memory",
+        key="memory_free", name="可用内存", name_en="Available memory", icon="mdi:memory",
         device_class=SensorDeviceClass.DATA_SIZE,
         native_unit_of_measurement="B",
         suggested_display_precision=2,
         value_fn=lambda d: d["system"].get("memory_available", 0),
     ),
     IStoreOSSensorDescription(
-        key="memory_buffers", name="缓冲内存", icon="mdi:memory",
+        key="memory_buffers", name="缓冲内存", name_en="Buffers", icon="mdi:memory",
         device_class=SensorDeviceClass.DATA_SIZE,
         native_unit_of_measurement="B",
         suggested_display_precision=2,
         value_fn=lambda d: d["system"].get("memory_buffers", 0),
     ),
     IStoreOSSensorDescription(
-        key="memory_shared", name="共享内存", icon="mdi:memory",
+        key="memory_shared", name="共享内存", name_en="Shared memory", icon="mdi:memory",
         device_class=SensorDeviceClass.DATA_SIZE,
         native_unit_of_measurement="B",
         suggested_display_precision=2,
         value_fn=lambda d: d["system"].get("memory_shared", 0),
     ),
     IStoreOSSensorDescription(
-        key="swap_total", name="总交换空间", icon="mdi:database",
+        key="swap_total", name="总交换空间", name_en="Total swap", icon="mdi:database",
         device_class=SensorDeviceClass.DATA_SIZE,
         native_unit_of_measurement="B",
         suggested_display_precision=2,
         value_fn=lambda d: d["system"].get("swap_total", 0),
     ),
     IStoreOSSensorDescription(
-        key="swap_free", name="可用交换空间", icon="mdi:database",
+        key="swap_free", name="可用交换空间", name_en="Available swap", icon="mdi:database",
         device_class=SensorDeviceClass.DATA_SIZE,
         native_unit_of_measurement="B",
         suggested_display_precision=2,
         value_fn=lambda d: d["system"].get("swap_free", 0),
     ),
     IStoreOSSensorDescription(
-        key="conntrack", name="连接数", icon="mdi:transmission-tower",
+        key="conntrack", name="连接数", name_en="Connections", icon="mdi:transmission-tower",
         state_class=SensorStateClass.MEASUREMENT,
         value_fn=lambda d: d["conntrack"].get("current", 0),
     ),
     IStoreOSSensorDescription(
-        key="conntrack_max", name="连接跟踪上限", icon="mdi:transmission-tower",
+        key="conntrack_max", name="连接跟踪上限", name_en="Conntrack limit", icon="mdi:transmission-tower",
         value_fn=lambda d: d["conntrack"].get("max", 0),
     ),
     IStoreOSSensorDescription(
-        key="wan_latency", name="网关延迟", icon="mdi:speedometer",
+        key="wan_latency", name="网关延迟", name_en="Gateway latency", icon="mdi:speedometer",
         native_unit_of_measurement="ms", device_class=SensorDeviceClass.DURATION,
         state_class=SensorStateClass.MEASUREMENT,
         value_fn=lambda d: d.get("wan_latency"),
     ),
     IStoreOSSensorDescription(
-        key="hostname", name="主机名", icon="mdi:server-network",
+        key="hostname", name="主机名", name_en="Hostname", icon="mdi:server-network",
         value_fn=lambda d: d["system"].get("hostname"),
     ),
     IStoreOSSensorDescription(
-        key="kernel", name="内核版本", icon="mdi:chip",
+        key="kernel", name="内核版本", name_en="Kernel", icon="mdi:chip",
         value_fn=lambda d: d["system"].get("kernel"),
     ),
     IStoreOSSensorDescription(
-        key="board_system", name="系统", icon="mdi:chip",
+        key="board_system", name="系统", name_en="System", icon="mdi:chip",
         value_fn=lambda d: d["system"].get("board_system"),
     ),
     IStoreOSSensorDescription(
-        key="board_model", name="主板型号", icon="mdi:chip",
+        key="board_model", name="主板型号", name_en="Board model", icon="mdi:chip",
         value_fn=lambda d: d["system"].get("board_model"),
     ),
     IStoreOSSensorDescription(
-        key="firmware", name="固件版本", icon="mdi:tag",
+        key="firmware", name="固件版本", name_en="Firmware", icon="mdi:tag",
         value_fn=lambda d: d["system"].get("firmware"),
     ),
 )
 
 MAIN_ONLY_SENSORS: tuple[IStoreOSSensorDescription, ...] = (
     IStoreOSSensorDescription(
-        key="wan_ip", name="WAN 公网 IP", icon="mdi:ip-network",
+        key="wan_ip", name="WAN 公网 IP", name_en="WAN public IP", icon="mdi:ip-network",
         value_fn=lambda d: (d.get("wan") or {}).get("ipv4"),
     ),
     IStoreOSSensorDescription(
-        key="wifi_clients", name="无线客户端数", icon="mdi:wifi",
+        key="wifi_clients", name="无线客户端数", name_en="Wireless clients", icon="mdi:wifi",
         state_class=SensorStateClass.MEASUREMENT,
         value_fn=lambda d: len(d.get("wireless", {}) or {}),
     ),
@@ -188,7 +190,7 @@ MAIN_ONLY_SENSORS: tuple[IStoreOSSensorDescription, ...] = (
 
 CLIENTS_SENSORS: tuple[IStoreOSSensorDescription, ...] = (
     IStoreOSSensorDescription(
-        key="arp_total", name="在线终端数", icon="mdi:account-network",
+        key="arp_total", name="在线终端数", name_en="Online clients", icon="mdi:account-network",
         state_class=SensorStateClass.MEASUREMENT,
         value_fn=lambda d: len(d.get("clients") or {}),
     ),
@@ -196,7 +198,7 @@ CLIENTS_SENSORS: tuple[IStoreOSSensorDescription, ...] = (
 
 # 可用性探测后动态创建的传感器（数据读不到就不建实体）
 CPU_TEMP_SENSOR = IStoreOSSensorDescription(
-    key="cpu_temp", name="CPU 温度", icon="mdi:thermometer",
+    key="cpu_temp", name="CPU 温度", name_en="CPU temperature", icon="mdi:thermometer",
     device_class=SensorDeviceClass.TEMPERATURE,
     native_unit_of_measurement="°C",
     state_class=SensorStateClass.MEASUREMENT,
@@ -230,16 +232,16 @@ async def async_setup_entry(
         for name, stats in (data.get("net_stats") or {}).items():
             if not stats:
                 continue
-            for key, label, unit, icon in (
-                ("rx_bytes", "接收流量", "B", "mdi:download"),
-                ("tx_bytes", "发送流量", "B", "mdi:upload"),
-                ("rx_packets", "接收包", None, "mdi:download-network-outline"),
-                ("tx_packets", "发送包", None, "mdi:upload-network-outline"),
-                ("rx_errors", "接收错误", None, "mdi:alert-circle"),
-                ("tx_errors", "发送错误", None, "mdi:alert-circle"),
+            for key, label, label_en, unit, icon in (
+                ("rx_bytes", "接收流量", "RX traffic", "B", "mdi:download"),
+                ("tx_bytes", "发送流量", "TX traffic", "B", "mdi:upload"),
+                ("rx_packets", "接收包", "RX packets", None, "mdi:download-network-outline"),
+                ("tx_packets", "发送包", "TX packets", None, "mdi:upload-network-outline"),
+                ("rx_errors", "接收错误", "RX errors", None, "mdi:alert-circle"),
+                ("tx_errors", "发送错误", "TX errors", None, "mdi:alert-circle"),
             ):
                 entities.append(
-                    InterfaceStatSensor(coordinator, name, key, label, unit, icon, dev_if)
+                    InterfaceStatSensor(coordinator, name, key, label, label_en, unit, icon, dev_if)
                 )
 
         # 无线接口运行状态：每 radio 一个「信道」传感器，其余状态进属性。
@@ -250,13 +252,13 @@ async def async_setup_entry(
     # 磁盘：所有挂载点放同一个存储设备
     if coordinator.group_enabled(GROUP_STORAGE):
         for disk in data.get("disks") or []:
-            for key, label, unit, icon in (
-                ("percent", "占用率", "%", "mdi:harddisk"),
-                ("total", "总容量", "MB", "mdi:harddisk"),
-                ("used", "已用", "MB", "mdi:harddisk"),
-                ("free", "可用", "MB", "mdi:harddisk"),
+            for key, label, label_en, unit, icon in (
+                ("percent", "占用率", "usage", "%", "mdi:harddisk"),
+                ("total", "总容量", "total", "MB", "mdi:harddisk"),
+                ("used", "已用", "used", "MB", "mdi:harddisk"),
+                ("free", "可用", "available", "MB", "mdi:harddisk"),
             ):
-                entities.append(DiskSensor(coordinator, disk["mount"], key, label, unit, icon, dev_disk))
+                entities.append(DiskSensor(coordinator, disk["mount"], key, label, label_en, unit, icon, dev_disk))
 
     if coordinator.group_enabled(GROUP_CLIENTS):
         # 终端监控：在线终端数
@@ -289,6 +291,8 @@ class IStoreOSSensor(IStoreOSEntity, SensorEntity):
         # 保持 unique_id = key，旧实体自动归位到新子设备，避免残留
         super().__init__(coordinator, desc.key, dev)
         self.entity_description = desc
+        if desc.name_en:
+            self._attr_name = pick(coordinator.hass, desc.name, desc.name_en)
 
     @property
     def native_value(self):
@@ -301,7 +305,9 @@ class InterfaceIpSensor(IStoreOSEntity, SensorEntity):
     def __init__(self, coordinator, name, dev) -> None:
         super().__init__(coordinator, f"if_{name}_ip", dev)
         self._name = name
-        self._attr_name = f"{name} IP"
+        self._attr_name = pick(
+            self.coordinator.hass, f"{name} IP", f"{name} IP"
+        )
         self._attr_icon = "mdi:ip-network"
 
     @property
@@ -318,7 +324,9 @@ class InterfaceSpeedSensor(IStoreOSEntity, SensorEntity):
     def __init__(self, coordinator, name, dev) -> None:
         super().__init__(coordinator, f"if_{name}_speed", dev)
         self._name = name
-        self._attr_name = f"{name} 协商速率"
+        self._attr_name = pick(
+            self.coordinator.hass, f"{name} 协商速率", f"{name} link speed"
+        )
 
     @property
     def native_value(self):
@@ -328,11 +336,13 @@ class InterfaceSpeedSensor(IStoreOSEntity, SensorEntity):
 class InterfaceStatSensor(IStoreOSEntity, SensorEntity):
     _attr_state_class = SensorStateClass.MEASUREMENT
 
-    def __init__(self, coordinator, name, key, label, unit, icon, dev) -> None:
+    def __init__(self, coordinator, name, key, label, label_en, unit, icon, dev) -> None:
         super().__init__(coordinator, f"if_{name}_{key}", dev)
         self._name = name
         self._key = key
-        self._attr_name = f"{name} {label}"
+        self._attr_name = pick(
+            self.coordinator.hass, f"{name} {label}", f"{name} {label_en}"
+        )
         self._attr_icon = icon
         if key.endswith("_bytes"):
             self._attr_state_class = SensorStateClass.TOTAL_INCREASING
@@ -347,12 +357,15 @@ class InterfaceStatSensor(IStoreOSEntity, SensorEntity):
 
 
 class DiskSensor(IStoreOSEntity, SensorEntity):
-    def __init__(self, coordinator, mount, key, label, unit, icon, dev) -> None:
+    def __init__(self, coordinator, mount, key, label, label_en, unit, icon, dev) -> None:
         self._mount = mount
         self._key = key
         mlabel = "系统盘" if mount == "/" else mount
+        mlabel_en = "System disk" if mount == "/" else mount
         super().__init__(coordinator, f"disk_{mount}_{key}", dev)
-        self._attr_name = f"{mlabel} {label}"
+        self._attr_name = pick(
+            self.coordinator.hass, f"{mlabel} {label}", f"{mlabel_en} {label_en}"
+        )
         self._attr_icon = icon
         self._attr_state_class = SensorStateClass.MEASUREMENT
         if unit == "%":
@@ -380,7 +393,9 @@ class RadioChannelSensor(IStoreOSEntity, SensorEntity):
     def __init__(self, coordinator, dev: str, info: dict[str, Any], dev_obj) -> None:
         super().__init__(coordinator, f"radio_{dev}_channel", dev_obj)
         self._dev = dev
-        self._attr_name = f"{dev} 信道"
+        self._attr_name = pick(
+            self.coordinator.hass, f"{dev} 信道", f"{dev} channel"
+        )
 
     @property
     def _radio(self) -> dict[str, Any]:

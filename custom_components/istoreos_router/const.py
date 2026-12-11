@@ -154,17 +154,35 @@ SERVICE_LABELS: Final = {
 }
 
 
-def service_label(name: str) -> str:
+# 英文界面用的服务名（中英对照；表里没有的原样输出）
+SERVICE_LABELS_EN: Final = {
+    "samba4": "Samba share",
+    "ttyd": "Terminal",
+    "rpcd": "RPC service",
+    "wpad": "Wireless auth",
+    "miniupnpd": "UPnP IGD & PCP",
+    "ddnsto": "DDNSTO remote",
+    "linkease": "LinkEase",
+    "dnsmasq": "DNS / DHCP",
+    "firewall": "Firewall",
+    "cron": "Cron",
+    "oaf": "OAF behavior control",
+    "ddnsgo": "Dynamic DNS",
+    "hd-idle": "Disk sleep",
+    "hd_idle": "Disk sleep",
+    "nut": "UPS management",
+    "etherwake": "Wake-on-LAN",
+    "catchup2httpd": "IPTV Catchup replay",
+}
+
+
+def service_label(name: str, english: bool = False) -> str:
     """查服务显示名：兼容连字符/下划线两种写法，查不到显示原名。"""
+    table = SERVICE_LABELS_EN if english else SERVICE_LABELS
     low = name.lower()
-    if low in SERVICE_LABELS:
-        return SERVICE_LABELS[low]
-    alt = low.replace("-", "_")
-    if alt in SERVICE_LABELS:
-        return SERVICE_LABELS[alt]
-    alt = low.replace("_", "-")
-    if alt in SERVICE_LABELS:
-        return SERVICE_LABELS[alt]
+    for cand in (low, low.replace("-", "_"), low.replace("_", "-")):
+        if cand in table:
+            return table[cand]
     return name
 
 
