@@ -27,7 +27,7 @@ Built for both deployments: **main router** and **side router (旁路由)**. The
 
 **HACS (recommended)**
 
-[![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=MarcPolaris&repository=iStoreOS-Home-Router&category=integration)
+[![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=MarcPolaris&repository=iStoreOS&category=integration)
 
 1. HACS → ⋮ → **Custom repositories** → add `https://github.com/MarcPolaris/iStoreOS`, category **Integration**.
 2. Search for **iStoreOS** and install it.
