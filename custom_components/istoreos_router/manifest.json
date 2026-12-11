@@ -5,10 +5,10 @@
   "codeowners": ["@MarcPolaris"],
   "config_flow": true,
   "dependencies": [],
-  "documentation": "https://github.com/MarcPolaris/ha_istoreos_router",
+  "documentation": "https://github.com/MarcPolaris/iStoreOS",
   "integration_type": "hub",
   "iot_class": "local_polling",
-  "issue_tracker": "https://github.com/MarcPolaris/ha_istoreos_router/issues",
+  "issue_tracker": "https://github.com/MarcPolaris/iStoreOS/issues",
   "requirements": [],
   "version": "1.2.1"
 }
