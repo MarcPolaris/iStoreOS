@@ -5,7 +5,7 @@
 **iStoreOS 路由器 · Home Assistant 深度集成**<br>
 **A first-class Home Assistant integration for iStoreOS / OpenWrt routers**
 
-*Local-first · No cloud · No SSH · ubus JSON-RPC only*
+*本地优先 · 无云依赖 · 无需 SSH · 仅 ubus JSON-RPC*
 
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://github.com/hacs/integration)
 [![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2025.1%2B-41BDF5.svg)](https://www.home-assistant.io/)
