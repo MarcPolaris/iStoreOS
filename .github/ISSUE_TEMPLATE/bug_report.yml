@@ -1,0 +1,121 @@
+name: 🐛 Bug Report / 报告问题
+description: Something is broken or shows the wrong value / 功能异常或数值不对
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        请尽量填全下面几项。缺少路由器型号和固件版本时，绝大多数问题无法定位。
+        Please fill in as much as you can. Without the router model and firmware version, most issues cannot be diagnosed.
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Description / 问题描述
+      description: |
+        What happened? What did you expect instead?
+        发生了什么？你期望的结果是什么？
+      placeholder: |
+        例如：运行时间传感器一直显示 unknown；或者 5G 开关打开后几秒又变回关闭。
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce / 复现步骤
+      description: |
+        How can this be reproduced?
+        如何复现？
+      placeholder: |
+        1. 打开「设置 → 设备与服务 → iStoreOS Home Router」
+        2. 点击 XXX 开关
+        3. 观察 XXX 实体
+    validations:
+      required: true
+
+  - type: input
+    id: ha_version
+    attributes:
+      label: Home Assistant version / Home Assistant 版本
+      description: |
+        Settings → About. 设置 → 关于。
+      placeholder: "2026.12.0"
+    validations:
+      required: true
+
+  - type: input
+    id: integration_version
+    attributes:
+      label: Integration version / 集成版本
+      description: |
+        Settings → Devices & services → iStoreOS Home Router, or the `software_version` entity. 设置 → 设备与服务 → 集成页面，或集成里的「软件版本」传感器。
+      placeholder: "1.0.5"
+    validations:
+      required: true
+
+  - type: input
+    id: router_model
+    attributes:
+      label: Router model / 路由器型号
+      description: |
+        The model printed on the label, or the `model` entity in this integration. 机身标签上的型号，或集成里的「型号」传感器。
+      placeholder: "ZXHN E2637 / 中兴 AX3000 Pro+"
+    validations:
+      required: true
+
+  - type: input
+    id: firmware_version
+    attributes:
+      label: Firmware version / 固件版本
+      description: |
+        Router admin page → System info, or the `firmware_date` / `software_version` entity. 路由器管理页 → 系统信息，或集成里的固件传感器。
+      placeholder: "V1.0.0.1B5.1000"
+    validations:
+      required: false
+
+  - type: dropdown
+    id: topology
+    attributes:
+      label: Network topology / 组网方式
+      description: |
+        How is this router deployed?
+        这台路由器在网络里的角色？
+      options:
+        - Single router / 单台路由器
+        - Mesh controller (main) / Mesh 主路由
+        - Mesh agent (satellite) / Mesh 从属路由
+        - Not sure / 不确定
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant log / 相关日志
+      description: |
+        Settings → System → Logs, filter by `istoreos_router`. Enable debug logging under the integration's ⋮ menu if needed.
+        设置 → 系统 → 日志，筛选 `istoreos_router`。需要更多细节时，在集成卡片的 ⋮ 菜单里打开调试日志。
+      render: text
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: tried
+    attributes:
+      label: Already tried / 已经尝试过
+      options:
+        - label: Restarted the integration / 重启过这个集成
+        - label: Restarted Home Assistant / 重启过 Home Assistant
+        - label: Removed and re-added the integration / 删除并重新添加过集成
+        - label: Confirmed the router admin page works with the same account / 用同一账号能正常登录路由器管理页
+
+  - type: textarea
+    id: additional
+    attributes:
+      label: Additional context / 其他说明
+      description: |
+        Screenshots, entity IDs, dashboard cards involved, anything else.
+        截图、实体 ID、涉及的仪表盘卡片等。
+    validations:
+      required: false

@@ -2,39 +2,39 @@
   "config": {
     "step": {
       "user": {
-        "title": "连接 iStoreOS 路由器",
-        "description": "通过 ubus JSON-RPC 连接。路由器需安装 rpcd / uhttpd-mod-ubus，且 root 账号已启用 ubus 登录。密码填路由器管理密码。",
+        "title": "Connect to iStoreOS router",
+        "description": "Connects via ubus JSON-RPC. The router needs rpcd / uhttpd-mod-ubus installed (both ship with iStoreOS) and the root account enabled for ubus login. Use the router admin password.",
         "data": {
-          "host": "路由器地址",
-          "username": "用户名",
-          "password": "密码",
-          "port": "端口",
-          "use_ssl": "使用 HTTPS",
-          "verify_ssl": "验证 SSL 证书",
-          "router_mode": "运行模式（主路由 / 旁路由）"
+          "host": "Router address",
+          "username": "Username",
+          "password": "Password",
+          "port": "Port",
+          "use_ssl": "Use HTTPS",
+          "verify_ssl": "Verify SSL certificate",
+          "router_mode": "Router mode (main router / side router)"
         }
       }
     },
     "error": {
-      "invalid_auth": "认证失败，请检查用户名密码",
-      "cannot_connect": "无法连接，请检查地址和 ubus 服务",
-      "unknown": "未知错误，请查看日志"
+      "invalid_auth": "Authentication failed, please check the username and password",
+      "cannot_connect": "Cannot connect, please check the address and the ubus service",
+      "unknown": "Unknown error, please check the logs"
     },
     "abort": {
-      "already_configured": "该路由器已配置"
+      "already_configured": "This router is already configured"
     }
   },
   "options": {
     "step": {
       "init": {
-        "title": "iStoreOS 选项",
-        "description": "切换运行模式会重载集成，实体按主/旁路由重新生成。设备追踪默认只显示真正走旁路由（经它转发上网）的设备；勾选哪些服务就出哪些服务开关和重启按钮。",
+        "title": "iStoreOS options",
+        "description": "Changing the router mode reloads the integration and rebuilds entities for main/side mode. Device tracking by default only shows devices that are actually routed through this router; tick the services you want switches and restart buttons for.",
         "data": {
-          "scan_interval": "轮询间隔（秒）",
-          "router_mode": "运行模式（主路由 / 旁路由）",
-          "enabled_services": "服务控制（勾选需要开关/重启按钮的服务）",
-          "track_all": "追踪所有 ARP 设备（不按是否走旁路由过滤）",
-          "offline_grace": "离线宽限期（分钟）"
+          "scan_interval": "Polling interval (seconds)",
+          "router_mode": "Router mode (main router / side router)",
+          "enabled_services": "Service control (tick the services to get switches / restart buttons)",
+          "track_all": "Track all ARP devices (skip the routed-through filtering)",
+          "offline_grace": "Offline grace period (minutes)"
         }
       }
     }

@@ -1,0 +1,42 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to iStoreOS router",
+        "description": "Connects via ubus JSON-RPC. The router needs rpcd / uhttpd-mod-ubus installed (both ship with iStoreOS) and the root account enabled for ubus login. Use the router admin password.",
+        "data": {
+          "host": "Router address",
+          "username": "Username",
+          "password": "Password",
+          "port": "Port",
+          "use_ssl": "Use HTTPS",
+          "verify_ssl": "Verify SSL certificate",
+          "router_mode": "Router mode (main router / side router)"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Authentication failed, please check the username and password",
+      "cannot_connect": "Cannot connect, please check the address and the ubus service",
+      "unknown": "Unknown error, please check the logs"
+    },
+    "abort": {
+      "already_configured": "This router is already configured"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "iStoreOS options",
+        "description": "Changing the router mode reloads the integration and rebuilds entities for main/side mode. Device tracking by default only shows devices that are actually routed through this router; tick the services you want switches and restart buttons for.",
+        "data": {
+          "scan_interval": "Polling interval (seconds)",
+          "router_mode": "Router mode (main router / side router)",
+          "enabled_services": "Service control (tick the services to get switches / restart buttons)",
+          "track_all": "Track all ARP devices (skip the routed-through filtering)",
+          "offline_grace": "Offline grace period (minutes)"
+        }
+      }
+    }
+  }
+}
