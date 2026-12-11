@@ -1,0 +1,80 @@
+<div align="center">
+
+# iStoreOS Router
+
+**A first-class Home Assistant integration for iStoreOS / OpenWrt routers**<br>
+**iStoreOS 路由器 · Home Assistant 深度集成**
+
+*Local-first · No cloud · No SSH · ubus JSON-RPC only*
+
+[![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://github.com/hacs/integration)
+[![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2025.1%2B-41BDF5.svg)](https://www.home-assistant.io/)
+[![Version](https://img.shields.io/github/v/release/MarcPolaris/iStoreOS)](https://github.com/MarcPolaris/iStoreOS/releases)
+[![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+[![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=MarcPolaris&repository=iStoreOS&category=integration)
+
+English | [简体中文](README.md)
+</div>
+
+---
+
+Turn an iStoreOS router into a first-class Home Assistant device: connected clients become device trackers (only the ones actually routed through the box), user-installed services become switches with restart buttons, and system / network / storage health is exposed as sensors — grouped into sub-devices the way iStoreOS itself presents them.
+
+Built for both deployments: **main router** and **side router (旁路由)**. The mode is chosen during setup and can be changed later in the options; entities are rebuilt accordingly.
+
+## Features
+
+- **Sub-device grouping** — one integration, several sub-devices in the UI: System Overview / Interface Monitor / Storage / Services / LAN clients, all attached to a hub device.
+- **Main / side router modes** — main mode adds WAN IP, WAN status, Wi-Fi switches and wireless client count; side mode focuses on LAN ports, services, storage and connection tracking. Switching cleans up mode-specific entities automatically.
+- **Accurate client tracking** — device trackers are not just the ARP table. By default only devices **actually routed through this router** are tracked (verified via conntrack forwarding records: private source → public destination unicast). Devices that merely use it as DNS are excluded. Broadcast/multicast discovery noise (cameras, printers) is filtered. Optionally track all ARP devices instead.
+- **Service control** — pick services from the live list on the router in the options UI (OpenClash, AdGuard Home, Docker, Lucky, SunPanel, DDNSTO, ...); each ticked service gets an on/off switch and a restart button. Plus a "restart device" button.
+- **Rich system sensors** — uptime, CPU usage, load 1/5/15m, memory breakdown, swap, connection tracking count/limit, gateway latency, hostname, kernel, board model, firmware version.
+- **iStoreOS specifics** — per-mount disk usage across multiple mounts, per-interface RX/TX bytes, packets, errors and negotiated link speed.
+- **ubus JSON-RPC only** — no SSH, no cloud. Large proc files (conntrack) are pre-filtered on the router with `awk` to bypass rpcd output limits.
+
+## Installation
+
+**HACS (recommended)**
+
+[![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=MarcPolaris&repository=iStoreOS&category=integration)
+
+1. HACS → ⋮ → **Custom repositories** → add `https://github.com/MarcPolaris/iStoreOS`, category **Integration**.
+2. Search for **iStoreOS** and install it.
+3. Restart Home Assistant.
+
+**Manual**
+
+Copy `custom_components/istoreos_router` into your HA `config/custom_components/` directory and restart.
+
+**Router requirements**
+
+`rpcd` and `uhttpd-mod-ubus` (both ship with iStoreOS by default), root account allowed to log in via ubus.
+
+## Configuration
+
+When adding the integration: router address, username (default `root`), password, **router mode**.
+
+Options:
+
+| Option | Description |
+|---|---|
+| Polling interval | Seconds, minimum 5 |
+| Router mode | Main / side router; the integration reloads on change |
+| Service control | Tick services to get switches / restart buttons |
+| Track all ARP devices | Off (default) = only devices routed through this router; on = everything in the ARP table |
+| Offline grace period | Minutes a client stays `home` after its last forwarded traffic |
+
+## Sub-devices & entities
+
+| Sub-device | Entities |
+|---|---|
+| System Overview (hub) | Uptime, CPU usage, load, memory breakdown, swap, connection count, gateway latency, hostname/kernel/board/firmware, restart button; main mode adds WAN IP, WAN status, Wi-Fi switches, wireless clients |
+| Interface Monitor | Per-interface IP, link speed, RX/TX bytes, packets, errors, link state |
+| Storage | Per-mount usage / total / used / free |
+| Services | Switch + restart button per ticked service |
+| LAN clients | Online client count, one tracker per routed device (IP/MAC/interface) |
+
+## License
+
+[MIT](LICENSE)
