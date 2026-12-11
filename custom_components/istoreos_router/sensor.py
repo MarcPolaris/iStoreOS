@@ -20,7 +20,6 @@ from homeassistant.components.sensor import (
     SensorStateClass,
 )
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import UnitOfTime
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
@@ -46,14 +45,28 @@ class IStoreOSSensorDescription(SensorEntityDescription):
     value_fn: Callable[[dict[str, Any]], Any]
 
 
+def _format_duration(seconds: Any) -> str | None:
+    """秒数格式化：≥1 天显示「X天 X小时」，不足 1 天显示「X小时」，不足 1 小时显示「X分钟」。"""
+    try:
+        total = int(float(seconds))
+    except (TypeError, ValueError):
+        return None
+    if total < 0:
+        return None
+    days, rem = divmod(total, 86400)
+    hours, rem = divmod(rem, 3600)
+    minutes = rem // 60
+    if days:
+        return f"{days}天 {hours}小时"
+    if hours:
+        return f"{hours}小时"
+    return f"{minutes}分钟"
+
+
 SYSTEM_SENSORS: tuple[IStoreOSSensorDescription, ...] = (
     IStoreOSSensorDescription(
         key="uptime", name="运行时长", icon="mdi:clock-outline",
-        device_class=SensorDeviceClass.DURATION,
-        native_unit_of_measurement="s",
-        suggested_unit_of_measurement=UnitOfTime.DAYS,
-        suggested_display_precision=1,
-        value_fn=lambda d: d["system"].get("uptime", 0),
+        value_fn=lambda d: _format_duration(d["system"].get("uptime", 0)),
     ),
     IStoreOSSensorDescription(
         key="cpu_pct", name="CPU 使用率", icon="mdi:cpu-64-bit",
