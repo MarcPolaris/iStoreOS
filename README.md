@@ -1,11 +1,21 @@
+<div align="center">
+
 # iStoreOS Home Router
 
-**A first-class Home Assistant integration for iStoreOS / OpenWrt routers**
+**A first-class Home Assistant integration for iStoreOS / OpenWrt routers**<br>
 **iStoreOS 家用路由器 · Home Assistant 深度集成**
 
 *Local-first · No cloud · No SSH · ubus JSON-RPC only*
 
+[![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://github.com/hacs/integration)
+[![Home Assistant](https://img.shields.io/badge/Home%20Assistant-2025.1%2B-41BDF5.svg)](https://www.home-assistant.io/)
+[![Version](https://img.shields.io/github/v/release/MarcPolaris/iStoreOS)](https://github.com/MarcPolaris/iStoreOS/releases)
+[![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+[![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=MarcPolaris&repository=iStoreOS&category=integration)
+
 English | [简体中文](README.zh-Hans.md)
+</div>
 
 ---
 
