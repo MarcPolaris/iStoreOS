@@ -3,14 +3,21 @@
 - 首次配置即选运行模式（主路由 / 旁路由）
 - 选项页：扫描间隔、运行模式、追踪范围、离线宽限、服务勾选
   （像 OpenWrt ubus 集成一样，勾哪些服务就出哪些开关/重启按钮）
+- 重新认证：路由器改密码后 ubus 登录失败，只需重填账号密码，不必删除重建
 """
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Any
 
 import homeassistant.helpers.config_validation as cv
 import voluptuous as vol
-from homeassistant.config_entries import ConfigFlow, ConfigFlowResult, OptionsFlow
+from homeassistant.config_entries import (
+    ConfigEntry,
+    ConfigFlow,
+    ConfigFlowResult,
+    OptionsFlow,
+)
 from homeassistant.const import CONF_HOST, CONF_SCAN_INTERVAL
 from homeassistant.core import callback
 from homeassistant.helpers import selector
@@ -71,6 +78,9 @@ class IStoreOSRouterConfigFlow(ConfigFlow, domain=DOMAIN):
     """添加 iStoreOS 路由器。"""
 
     VERSION = 1
+
+    def __init__(self) -> None:
+        self._reauth_entry: ConfigEntry | None = None
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
@@ -149,6 +159,75 @@ class IStoreOSRouterConfigFlow(ConfigFlow, domain=DOMAIN):
     @callback
     def async_get_options_flow(config_entry):
         return IStoreOSOptionsFlow()
+
+    # ---- 重新认证（路由器改了账号/密码）----
+
+    async def async_step_reauth(self, entry_data: Mapping[str, Any]) -> ConfigFlowResult:
+        """ubus 登录失败时由协调器/装载流程拉起，直接进确认页。"""
+        self._reauth_entry = self.hass.config_entries.async_get_entry(
+            self.context["entry_id"]
+        )
+        return await self.async_step_reauth_confirm()
+
+    async def async_step_reauth_confirm(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """只重填账号密码：地址/端口/SSL 沿用原配置，登录成功即写回并重载。"""
+        entry = self._reauth_entry
+        if entry is None:
+            return self.async_abort(reason="reauth_failed")
+
+        errors: dict[str, str] = {}
+        data = dict(entry.data)
+        if user_input is not None:
+            username = (user_input.get(CONF_USERNAME) or DEFAULT_USERNAME).strip()
+            password = user_input[CONF_PASSWORD]
+            new_data = {**data, CONF_USERNAME: username, CONF_PASSWORD: password}
+            verify_ssl = bool(new_data.get(CONF_VERIFY_SSL, True))
+            session = async_get_clientsession(self.hass, verify_ssl=verify_ssl)
+            api = IStoreOSApi(
+                session,
+                new_data[CONF_HOST],
+                username,
+                password,
+                int(new_data.get(CONF_PORT, DEFAULT_PORT)),
+                bool(new_data.get(CONF_USE_SSL, False)),
+                verify_ssl,
+                new_data.get(CONF_UBUS_PATH, DEFAULT_UBUS_PATH),
+            )
+            try:
+                await api.test_connection()
+            except IStoreOSAuthError:
+                errors["base"] = "invalid_auth"
+            except IStoreOSConnectionError:
+                errors["base"] = "cannot_connect"
+            except IStoreOSError:
+                errors["base"] = "unknown"
+            else:
+                return self.async_update_reload_and_abort(
+                    entry, data=new_data, reason="reauth_successful"
+                )
+
+        return self.async_show_form(
+            step_id="reauth_confirm",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(
+                        CONF_USERNAME, default=data.get(CONF_USERNAME, DEFAULT_USERNAME)
+                    ): str,
+                    vol.Required(CONF_PASSWORD): selector.TextSelector(
+                        selector.TextSelectorConfig(
+                            type=selector.TextSelectorType.PASSWORD
+                        )
+                    ),
+                }
+            ),
+            errors=errors,
+            description_placeholders={
+                "host": str(data.get(CONF_HOST, "")),
+                "port": str(data.get(CONF_PORT, DEFAULT_PORT)),
+            },
+        )
 
 
 class IStoreOSOptionsFlow(OptionsFlow):
