@@ -19,7 +19,7 @@
 
 ---
 
-iStoreOS 专版集成，融合 `ha-openwrt` 的 ubus 通道、`homeassistant-openwrt-ubus` 的设备能力、`iStoreOS_Flow` 的 iStoreOS 特有采集。支持**主路由 / 旁路由**一键切换，界面按**多子设备分组**展示。
+iStoreOS 家用路由器 Home Assistant 集成。支持**主路由 / 旁路由**一键切换，界面按**多子设备分组**展示。
 
 ## 特点
 
@@ -65,7 +65,7 @@ HACS 自定义仓库添加本仓库，搜索 `iStoreOS` 安装；或手动复制
 
 ## English
 
-iStoreOS-specific integration combining the ubus transport from `ha-openwrt`, device capabilities from `homeassistant-openwrt-ubus`, and iStoreOS-specific polling from `iStoreOS_Flow`. One-click switch between **main router** and **side router** modes, with sub-device grouping in the UI.
+iStoreOS Home Assistant integration with **main router** / **side router** mode switching and sub-device grouping in the UI.
 
 - Sub-devices: System Overview / Interface Monitor / Storage / Services / LAN clients.
 - **Accurate client tracking**: by default only devices actually routed through the side router (conntrack forwarding records) are tracked; ARP-only devices that merely use local DNS are excluded. Toggleable in options.
