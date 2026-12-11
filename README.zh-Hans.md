@@ -2,8 +2,8 @@
 
 # iStoreOS 路由器
 
-**A first-class Home Assistant integration for iStoreOS / OpenWrt routers**<br>
-**iStoreOS 路由器 · Home Assistant 深度集成**
+**iStoreOS 路由器 · Home Assistant 深度集成**<br>
+**A first-class Home Assistant integration for iStoreOS / OpenWrt routers**
 
 *Local-first · No cloud · No SSH · ubus JSON-RPC only*
 
