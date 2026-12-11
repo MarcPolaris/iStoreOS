@@ -8,7 +8,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import GROUP_INTERFACES, GROUP_SYSTEM
 from .coordinator import IStoreOSCoordinator
-from .entity import IStoreOSEntity, interfaces_device, system_device
+from .entity import IStoreOSEntity, interfaces_device, pick, system_device
 
 
 async def async_setup_entry(
@@ -40,7 +40,9 @@ class InterfaceUpBinarySensor(IStoreOSEntity, BinarySensorEntity):
     def __init__(self, coordinator, name, dev) -> None:
         super().__init__(coordinator, f"if_{name}_up", dev)
         self._name = name
-        self._attr_name = f"{name} 连接"
+        self._attr_name = pick(
+            self.coordinator.hass, f"{name} 连接", f"{name} link"
+        )
 
     @property
     def is_on(self) -> bool:
@@ -53,6 +55,7 @@ class WanOnlineBinarySensor(IStoreOSEntity, BinarySensorEntity):
 
     def __init__(self, coordinator, dev) -> None:
         super().__init__(coordinator, "wan_online", dev)
+        self._attr_name = pick(coordinator.hass, "WAN 在线", "WAN online")
 
     @property
     def is_on(self) -> bool:

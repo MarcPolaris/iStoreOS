@@ -8,7 +8,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import GROUP_SERVICES, GROUP_SYSTEM, service_label
 from .coordinator import IStoreOSCoordinator
-from .entity import IStoreOSEntity, services_device, system_device
+from .entity import IStoreOSEntity, pick, services_device, system_device
 
 
 async def async_setup_entry(
@@ -33,6 +33,7 @@ class RebootButton(IStoreOSEntity, ButtonEntity):
 
     def __init__(self, coordinator, dev) -> None:
         super().__init__(coordinator, "reboot", dev)
+        self._attr_name = pick(coordinator.hass, "重启设备", "Reboot device")
 
     async def async_press(self) -> None:
         await self.coordinator.api.call("system", "reboot")
@@ -46,7 +47,11 @@ class RestartServiceButton(IStoreOSEntity, ButtonEntity):
     def __init__(self, coordinator, name, dev) -> None:
         super().__init__(coordinator, f"restart_{name}", dev)
         self._name = name
-        self._attr_name = f"重启 {service_label(name)}"
+        self._attr_name = pick(
+            self.coordinator.hass,
+            f"重启 {service_label(name)}",
+            f"Restart {service_label(name, english=True)}",
+        )
 
     async def async_press(self) -> None:
         await self.coordinator.api.manage_service(self._name, "restart")

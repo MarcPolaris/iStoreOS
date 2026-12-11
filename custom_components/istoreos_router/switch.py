@@ -8,7 +8,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import GROUP_SERVICES, GROUP_SYSTEM, service_label
 from .coordinator import IStoreOSCoordinator
-from .entity import IStoreOSEntity, services_device, system_device
+from .entity import IStoreOSEntity, pick, services_device, system_device
 
 
 async def async_setup_entry(
@@ -38,7 +38,11 @@ class ServiceSwitch(IStoreOSEntity, SwitchEntity):
     def __init__(self, coordinator, name, dev) -> None:
         super().__init__(coordinator, f"svc_{name}", dev)
         self._name = name
-        self._attr_name = service_label(name)
+        self._attr_name = pick(
+            self.coordinator.hass,
+            service_label(name),
+            service_label(name, english=True),
+        )
 
     @property
     def is_on(self) -> bool | None:
@@ -63,6 +67,7 @@ class WifiSwitch(IStoreOSEntity, SwitchEntity):
     def __init__(self, coordinator, dev) -> None:
         super().__init__(coordinator, "wifi_enable", dev)
         self._state = True
+        self._attr_name = pick(coordinator.hass, "WiFi 无线", "WiFi radio")
 
     @property
     def is_on(self) -> bool:

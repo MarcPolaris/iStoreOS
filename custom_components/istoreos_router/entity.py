@@ -17,6 +17,17 @@ from .const import DOMAIN
 from .coordinator import IStoreOSCoordinator
 
 
+def is_zh(hass) -> bool:
+    """界面语言是否中文（zh、zh-Hans、zh-CN 都算）。"""
+    lang = getattr(getattr(hass, "config", None), "language", None) or "zh-Hans"
+    return str(lang).lower().startswith("zh")
+
+
+def pick(hass, zh: str, en: str) -> str:
+    """按界面语言二选一。"""
+    return zh if is_zh(hass) else en
+
+
 class IStoreOSEntity(CoordinatorEntity[IStoreOSCoordinator]):
     """所有实体的公共基类。"""
 
@@ -33,11 +44,11 @@ class IStoreOSEntity(CoordinatorEntity[IStoreOSCoordinator]):
         self._attr_device_info = device_info or system_device(coordinator)
 
 
-def _base(coordinator: IStoreOSCoordinator, suffix: str, name: str, model: str) -> DeviceInfo:
+def _base(coordinator: IStoreOSCoordinator, suffix: str, name: str, name_en: str, model: str) -> DeviceInfo:
     """子设备通用构造：identifiers 用 host+suffix，via_device 挂主设备。"""
     return DeviceInfo(
         identifiers={(DOMAIN, f"{coordinator.host}_{suffix}")},
-        name=name,
+        name=pick(coordinator.hass, name, name_en),
         manufacturer="iStoreOS",
         model=model,
         via_device_id=coordinator.device_id,
@@ -48,7 +59,7 @@ def system_device(coordinator: IStoreOSCoordinator) -> DeviceInfo:
     """主设备：系统概览。"""
     return DeviceInfo(
         identifiers={(DOMAIN, coordinator.host)},
-        name="系统概览",
+        name=pick(coordinator.hass, "系统概览", "System overview"),
         manufacturer="iStoreOS",
         model=coordinator.model,
         sw_version=coordinator.sw_version,
@@ -58,19 +69,19 @@ def system_device(coordinator: IStoreOSCoordinator) -> DeviceInfo:
 
 def interfaces_device(coordinator: IStoreOSCoordinator) -> DeviceInfo:
     """网络接口：所有网口的连接/速率/流量实体放同一个设备。"""
-    return _base(coordinator, "interfaces", "网络接口", "Interface Monitor")
+    return _base(coordinator, "interfaces", "网络接口", "Interfaces", "Interface Monitor")
 
 
 def storage_device(coordinator: IStoreOSCoordinator) -> DeviceInfo:
     """存储：所有挂载点放同一个设备。"""
-    return _base(coordinator, "storage", "存储", "Storage Monitor")
+    return _base(coordinator, "storage", "存储", "Storage", "Storage Monitor")
 
 
 def services_device(coordinator: IStoreOSCoordinator) -> DeviceInfo:
     """服务：所有服务开关/重启按钮/代理状态/重启设备。"""
-    return _base(coordinator, "services", "服务", "Services")
+    return _base(coordinator, "services", "服务", "Services", "Services")
 
 
 def clients_device(coordinator: IStoreOSCoordinator) -> DeviceInfo:
     """终端监控：接入设备追踪器 + 在线终端数。"""
-    return _base(coordinator, "clients", "终端监控", "LAN clients")
+    return _base(coordinator, "clients", "终端监控", "LAN clients", "LAN clients")
