@@ -35,6 +35,11 @@ CONF_TRACK_ALL: Final = "track_all"            # 追踪所有 ARP 设备（默�
 CONF_OFFLINE_GRACE: Final = "offline_grace"    # 终端离线宽限（分钟）
 CONF_LAN_DEVICES: Final = "lan_devices"        # LAN 接口白名单（逗号分隔），留空自动识别
 CONF_ENABLED_SERVICES: Final = "enabled_services"  # 配置界面勾选的服务列表
+CONF_ENABLED_GROUPS: Final = "enabled_groups"      # 启用的实体分组（列表）
+CONF_SYSTEM_SCAN_INTERVAL: Final = "system_scan_interval"  # 系统/接口/存储/服务刷新间隔（秒）
+CONF_CLIENTS_SCAN_INTERVAL: Final = "clients_scan_interval"  # 终端追踪刷新间隔（秒）
+CONF_HIDE_UNAVAILABLE: Final = "hide_unavailable"  # 读不到的数据（VM 无温度源等）直接隐藏
+CONF_NAME_PRIORITY: Final = "name_priority"        # 终端命名优先级 ipv4 / mac
 
 DEFAULT_USERNAME: Final = "root"
 DEFAULT_PORT: Final = 80
@@ -42,6 +47,34 @@ DEFAULT_SCAN_INTERVAL: Final = 15
 MIN_SCAN_INTERVAL: Final = 5
 DEFAULT_TRACK_ALL: Final = False   # 默认只追踪真正走旁路由（conntrack 有转发记录）的设备
 DEFAULT_OFFLINE_GRACE: Final = 10
+DEFAULT_SYSTEM_SCAN_INTERVAL: Final = 15
+DEFAULT_CLIENTS_SCAN_INTERVAL: Final = 15
+DEFAULT_HIDE_UNAVAILABLE: Final = True
+DEFAULT_NAME_PRIORITY: Final = "ipv4"
+NAME_PRIORITIES: Final = {
+    "ipv4": "IP 地址",
+    "mac": "MAC 地址",
+}
+NAME_PRIORITY_LABELS: Final = tuple(NAME_PRIORITIES.values())
+NAME_PRIORITY_BY_LABEL: Final = {v: k for k, v in NAME_PRIORITIES.items()}
+
+# ---------------------------------------------------------------------------
+# 实体分组开关：勾哪些组就建哪些组实体，不勾的组连数据都不采集
+# system 组实体挂主设备（系统概览），其余各组各有子设备
+# ---------------------------------------------------------------------------
+GROUP_SYSTEM: Final = "system"
+GROUP_INTERFACES: Final = "interfaces"
+GROUP_STORAGE: Final = "storage"
+GROUP_SERVICES: Final = "services"
+GROUP_CLIENTS: Final = "clients"
+GROUP_LABELS: Final = {
+    GROUP_SYSTEM: "系统概览（CPU/内存/连接数等）",
+    GROUP_INTERFACES: "网络接口（网口 IP/速率/流量）",
+    GROUP_STORAGE: "存储（磁盘占用）",
+    GROUP_SERVICES: "服务（开关/重启按钮）",
+    GROUP_CLIENTS: "终端监控（设备追踪）",
+}
+ALL_GROUPS: Final = tuple(GROUP_LABELS)
 
 # ---------------------------------------------------------------------------
 # 运行模式：主路由 / 旁路由

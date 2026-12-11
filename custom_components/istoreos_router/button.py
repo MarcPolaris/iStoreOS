@@ -6,7 +6,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .const import service_label
+from .const import GROUP_SERVICES, GROUP_SYSTEM, service_label
 from .coordinator import IStoreOSCoordinator
 from .entity import IStoreOSEntity, services_device, system_device
 
@@ -15,12 +15,13 @@ async def async_setup_entry(
     hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
     coordinator: IStoreOSCoordinator = entry.runtime_data
-    entities: list[ButtonEntity] = [
-        RebootButton(coordinator, system_device(coordinator))
-    ]
-    dev_svc = services_device(coordinator)
-    for name in coordinator.enabled_services:
-        entities.append(RestartServiceButton(coordinator, name, dev_svc))
+    entities: list[ButtonEntity] = []
+    if coordinator.group_enabled(GROUP_SYSTEM):
+        entities.append(RebootButton(coordinator, system_device(coordinator)))
+    if coordinator.group_enabled(GROUP_SERVICES):
+        dev_svc = services_device(coordinator)
+        for name in coordinator.enabled_services:
+            entities.append(RestartServiceButton(coordinator, name, dev_svc))
     async_add_entities(entities)
 
 

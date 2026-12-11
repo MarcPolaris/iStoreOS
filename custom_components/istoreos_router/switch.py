@@ -6,7 +6,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .const import service_label
+from .const import GROUP_SERVICES, GROUP_SYSTEM, service_label
 from .coordinator import IStoreOSCoordinator
 from .entity import IStoreOSEntity, services_device, system_device
 
@@ -18,12 +18,13 @@ async def async_setup_entry(
     entities: list[SwitchEntity] = []
     dev_svc = services_device(coordinator)
 
-    # 只出配置界面勾选的服务（已与路由器上实际存在取交集）
-    for name in coordinator.enabled_services:
-        entities.append(ServiceSwitch(coordinator, name, dev_svc))
+    # 只出配置界面勾选的服务（已与路由器上实际存在取交集）；服务组被关则整组不出
+    if coordinator.group_enabled(GROUP_SERVICES):
+        for name in coordinator.enabled_services:
+            entities.append(ServiceSwitch(coordinator, name, dev_svc))
 
-    # 主路由才有无线
-    if coordinator.is_main:
+    # 主路由才有无线（挂在系统概览上，系统组关闭则不出）
+    if coordinator.is_main and coordinator.group_enabled(GROUP_SYSTEM):
         entities.append(WifiSwitch(coordinator, system_device(coordinator)))
 
     async_add_entities(entities)

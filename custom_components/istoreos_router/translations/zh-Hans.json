@@ -30,11 +30,15 @@
         "title": "iStoreOS 选项",
         "description": "切换运行模式会重载集成，实体按主/旁路由重新生成。设备追踪默认只显示真正走旁路由（经它转发上网）的设备；勾选哪些服务就出哪些服务开关和重启按钮。",
         "data": {
-          "scan_interval": "轮询间隔（秒）",
           "router_mode": "运行模式（主路由 / 旁路由）",
           "enabled_services": "服务控制（勾选需要开关/重启按钮的服务）",
           "track_all": "追踪所有 ARP 设备（不按是否走旁路由过滤）",
-          "offline_grace": "离线宽限期（分钟）"
+          "offline_grace": "离线宽限期（分钟）",
+          "system_scan_interval": "系统/接口/存储/服务刷新间隔（秒）",
+          "clients_scan_interval": "终端追踪刷新间隔（秒）",
+          "enabled_groups": "实体分组（取消勾选的组将删除其实体并停止采集）",
+          "hide_unavailable": "隐藏读不到数据的传感器（如虚拟机无温度源）。取消勾选则强制创建并显示不可用",
+          "name_priority": "终端命名优先级（拿不到主机名时用 IP 还是 MAC 命名）"
         }
       }
     }

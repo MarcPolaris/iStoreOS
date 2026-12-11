@@ -6,6 +6,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
+from .const import GROUP_INTERFACES, GROUP_SYSTEM
 from .coordinator import IStoreOSCoordinator
 from .entity import IStoreOSEntity, interfaces_device, system_device
 
@@ -16,13 +17,18 @@ async def async_setup_entry(
     coordinator: IStoreOSCoordinator = entry.runtime_data
     data = coordinator.data or {}
     entities = []
-    dev_if = interfaces_device(coordinator)
 
-    for name, meta in (data.get("interfaces") or {}).items():
-        entities.append(InterfaceUpBinarySensor(coordinator, name, dev_if))
+    if coordinator.group_enabled(GROUP_INTERFACES):
+        dev_if = interfaces_device(coordinator)
+        for name, meta in (data.get("interfaces") or {}).items():
+            entities.append(InterfaceUpBinarySensor(coordinator, name, dev_if))
 
-    # 主路由：WAN 口在线
-    if coordinator.is_main and (data.get("wan") or {}).get("ipv4"):
+    # 主路由：WAN 口在线（挂系统概览）
+    if (
+        coordinator.is_main
+        and coordinator.group_enabled(GROUP_SYSTEM)
+        and (data.get("wan") or {}).get("ipv4")
+    ):
         entities.append(WanOnlineBinarySensor(coordinator, system_device(coordinator)))
 
     async_add_entities(entities)

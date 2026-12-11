@@ -30,11 +30,15 @@
         "title": "iStoreOS options",
         "description": "Changing the router mode reloads the integration and rebuilds entities for main/side mode. Device tracking by default only shows devices that are actually routed through this router; tick the services you want switches and restart buttons for.",
         "data": {
-          "scan_interval": "Polling interval (seconds)",
           "router_mode": "Router mode (main router / side router)",
           "enabled_services": "Service control (tick the services to get switches / restart buttons)",
           "track_all": "Track all ARP devices (skip the routed-through filtering)",
-          "offline_grace": "Offline grace period (minutes)"
+          "offline_grace": "Offline grace period (minutes)",
+          "system_scan_interval": "System/interface/storage/services polling interval (seconds)",
+          "clients_scan_interval": "Client tracking polling interval (seconds)",
+          "enabled_groups": "Entity groups (untick a group to remove its entities and stop polling it)",
+          "hide_unavailable": "Hide sensors whose data is unavailable (e.g. no temperature source in a VM). Untick to always create them and show unavailable",
+          "name_priority": "Client naming priority (used when no hostname is known)"
         }
       }
     }

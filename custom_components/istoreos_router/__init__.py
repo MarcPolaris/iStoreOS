@@ -40,13 +40,6 @@ from .entity import (
 
 IStoreOSConfigEntry = ConfigEntry[IStoreOSCoordinator]
 
-SUB_DEVICE_BUILDERS = (
-    interfaces_device,
-    storage_device,
-    services_device,
-    clients_device,
-)
-
 
 async def async_setup_entry(hass: HomeAssistant, entry: IStoreOSConfigEntry) -> bool:
     """建立 API / 协调器并转发各平台。"""
@@ -93,8 +86,17 @@ async def async_setup_entry(hass: HomeAssistant, entry: IStoreOSConfigEntry) -> 
     )
     coordinator.device_id = hub.id
 
-    # 预建子设备（即使某子设备暂时无实体，也保留分组；空壳在末尾清理）
-    for builder in SUB_DEVICE_BUILDERS:
+    # 预建子设备（即使某子设备暂时无实体，也保留分组；空壳在末尾清理）。
+    # 分组被关闭的子设备不建。
+    group_builder = {
+        "interfaces": interfaces_device,
+        "storage": storage_device,
+        "services": services_device,
+        "clients": clients_device,
+    }
+    for key, builder in group_builder.items():
+        if not coordinator.group_enabled(key):
+            continue
         info = builder(coordinator)
         device_registry.async_get_or_create(
             config_entry_id=entry.entry_id,
@@ -127,6 +129,23 @@ def _cleanup_stale_entities(
     """删除不属于当前模式/当前磁盘列表/当前勾选服务的残留实体。"""
     reg = er.async_get(hass)
     data = coordinator.data or {}
+    # 分组被关闭：该组设备上的实体全部清理
+    dev_reg = dr.async_get(hass)
+    disabled_device_ids: set[str] = set()
+    if not coordinator.group_enabled("system"):
+        if coordinator.device_id:
+            disabled_device_ids.add(coordinator.device_id)
+    for key in ("interfaces", "storage", "services", "clients"):
+        if coordinator.group_enabled(key):
+            continue
+        dev = dev_reg.async_get_device(identifiers={(DOMAIN, f"{coordinator.host}_{key}")})
+        if dev:
+            disabled_device_ids.add(dev.id)
+
+    # 「隐藏不可用传感器」开启且当前没有温度源：清掉旧 CPU 温度实体
+    cpu_temp_present = (data.get("system") or {}).get("cpu_temp") is not None
+    drop_cpu_temp = coordinator.hide_unavailable and not cpu_temp_present
+
     valid_mounts = {d["mount"] for d in (data.get("disks") or [])}
     enabled = set(coordinator.enabled_services)
     host = coordinator.host
@@ -137,6 +156,13 @@ def _cleanup_stale_entities(
     disk_keys = ("percent", "total", "used", "free")
     for ent in list(er.async_entries_for_config_entry(reg, entry.entry_id)):
         uid = ent.unique_id
+        # 被关闭分组的设备：实体全清
+        if ent.device_id and ent.device_id in disabled_device_ids:
+            reg.async_remove(ent.entity_id)
+            continue
+        if drop_cpu_temp and uid.endswith("_cpu_temp"):
+            reg.async_remove(ent.entity_id)
+            continue
         if not coordinator.is_main and any(
             uid.endswith(sfx) for sfx in MAIN_ONLY_UNIQUE_SUFFIXES
         ):
