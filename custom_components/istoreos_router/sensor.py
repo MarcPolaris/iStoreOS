@@ -1,7 +1,7 @@
 """iStoreOS 传感器：系统 / 网口 / 磁盘 / 连接 / 终端。
 
 按子设备分组：
-- 系统概览（主设备）：运行时间、CPU 使用率、负载、内存明细、swap、连接数、
+- 系统概览（主设备）：运行时长、CPU 使用率、负载、内存明细、swap、连接数、
   主机名、内核版本、主板型号、固件、网关延迟；主路由另加 WAN IP
 - 网络接口（一个设备）：各网口 IP、协商速率、收发字节、收发包、错误数
 - 存储（一个设备）：各挂载点占用/总量/已用/可用
@@ -20,10 +20,17 @@ from homeassistant.components.sensor import (
     SensorStateClass,
 )
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import UnitOfTime
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .const import DOMAIN
+from .const import (
+    DOMAIN,
+    GROUP_CLIENTS,
+    GROUP_INTERFACES,
+    GROUP_STORAGE,
+    GROUP_SYSTEM,
+)
 from .coordinator import IStoreOSCoordinator
 from .entity import (
     IStoreOSEntity,
@@ -41,9 +48,11 @@ class IStoreOSSensorDescription(SensorEntityDescription):
 
 SYSTEM_SENSORS: tuple[IStoreOSSensorDescription, ...] = (
     IStoreOSSensorDescription(
-        key="uptime", name="运行时间", icon="mdi:clock-outline",
+        key="uptime", name="运行时长", icon="mdi:clock-outline",
         device_class=SensorDeviceClass.DURATION,
         native_unit_of_measurement="s",
+        suggested_unit_of_measurement=UnitOfTime.DAYS,
+        suggested_display_precision=1,
         value_fn=lambda d: d["system"].get("uptime", 0),
     ),
     IStoreOSSensorDescription(
@@ -172,6 +181,15 @@ CLIENTS_SENSORS: tuple[IStoreOSSensorDescription, ...] = (
     ),
 )
 
+# 可用性探测后动态创建的传感器（数据读不到就不建实体）
+CPU_TEMP_SENSOR = IStoreOSSensorDescription(
+    key="cpu_temp", name="CPU 温度", icon="mdi:thermometer",
+    device_class=SensorDeviceClass.TEMPERATURE,
+    native_unit_of_measurement="°C",
+    state_class=SensorStateClass.MEASUREMENT,
+    value_fn=lambda d: d["system"].get("cpu_temp"),
+)
+
 
 async def async_setup_entry(
     hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
@@ -181,49 +199,67 @@ async def async_setup_entry(
     dev_sys = system_device(coordinator)
     dev_disk = storage_device(coordinator)
     dev_clients = clients_device(coordinator)
+    hide_unavailable = coordinator.hide_unavailable
 
-    for desc in SYSTEM_SENSORS:
-        entities.append(IStoreOSSensor(coordinator, desc, dev_sys))
+    if coordinator.group_enabled(GROUP_SYSTEM):
+        for desc in SYSTEM_SENSORS:
+            entities.append(IStoreOSSensor(coordinator, desc, dev_sys))
 
     data = coordinator.data or {}
     # 网口：全部归一个「网络接口」设备，IP / 速率 / 收发字节 / 收发包 / 错误
-    dev_if = interfaces_device(coordinator)
-    for name, meta in (data.get("interfaces") or {}).items():
-        if meta.get("ipv4"):
-            entities.append(InterfaceIpSensor(coordinator, name, dev_if))
-    for name in (data.get("speeds") or {}):
-        entities.append(InterfaceSpeedSensor(coordinator, name, dev_if))
-    for name, stats in (data.get("net_stats") or {}).items():
-        if not stats:
-            continue
-        for key, label, unit, icon in (
-            ("rx_bytes", "接收流量", "B", "mdi:download"),
-            ("tx_bytes", "发送流量", "B", "mdi:upload"),
-            ("rx_packets", "接收包", None, "mdi:download-network-outline"),
-            ("tx_packets", "发送包", None, "mdi:upload-network-outline"),
-            ("rx_errors", "接收错误", None, "mdi:alert-circle"),
-            ("tx_errors", "发送错误", None, "mdi:alert-circle"),
-        ):
-            entities.append(
-                InterfaceStatSensor(coordinator, name, key, label, unit, icon, dev_if)
-            )
+    if coordinator.group_enabled(GROUP_INTERFACES):
+        dev_if = interfaces_device(coordinator)
+        for name, meta in (data.get("interfaces") or {}).items():
+            if meta.get("ipv4"):
+                entities.append(InterfaceIpSensor(coordinator, name, dev_if))
+        for name in (data.get("speeds") or {}):
+            entities.append(InterfaceSpeedSensor(coordinator, name, dev_if))
+        for name, stats in (data.get("net_stats") or {}).items():
+            if not stats:
+                continue
+            for key, label, unit, icon in (
+                ("rx_bytes", "接收流量", "B", "mdi:download"),
+                ("tx_bytes", "发送流量", "B", "mdi:upload"),
+                ("rx_packets", "接收包", None, "mdi:download-network-outline"),
+                ("tx_packets", "发送包", None, "mdi:upload-network-outline"),
+                ("rx_errors", "接收错误", None, "mdi:alert-circle"),
+                ("tx_errors", "发送错误", None, "mdi:alert-circle"),
+            ):
+                entities.append(
+                    InterfaceStatSensor(coordinator, name, key, label, unit, icon, dev_if)
+                )
+
+        # 无线接口运行状态：每 radio 一个「信道」传感器，其余状态进属性。
+        # 无线硬件存在才建；hide_unavailable=False 时也无法凭空枚举 radio 名。
+        for dev, info in (data.get("wifi_radios") or {}).items():
+            entities.append(RadioChannelSensor(coordinator, dev, info, dev_if))
 
     # 磁盘：所有挂载点放同一个存储设备
-    for disk in data.get("disks") or []:
-        for key, label, unit, icon in (
-            ("percent", "占用率", "%", "mdi:harddisk"),
-            ("total", "总容量", "MB", "mdi:harddisk"),
-            ("used", "已用", "MB", "mdi:harddisk"),
-            ("free", "可用", "MB", "mdi:harddisk"),
-        ):
-            entities.append(DiskSensor(coordinator, disk["mount"], key, label, unit, icon, dev_disk))
+    if coordinator.group_enabled(GROUP_STORAGE):
+        for disk in data.get("disks") or []:
+            for key, label, unit, icon in (
+                ("percent", "占用率", "%", "mdi:harddisk"),
+                ("total", "总容量", "MB", "mdi:harddisk"),
+                ("used", "已用", "MB", "mdi:harddisk"),
+                ("free", "可用", "MB", "mdi:harddisk"),
+            ):
+                entities.append(DiskSensor(coordinator, disk["mount"], key, label, unit, icon, dev_disk))
 
-    # 终端监控：在线终端数
-    for desc in CLIENTS_SENSORS:
-        entities.append(IStoreOSSensor(coordinator, desc, dev_clients))
+    if coordinator.group_enabled(GROUP_CLIENTS):
+        # 终端监控：在线终端数
+        for desc in CLIENTS_SENSORS:
+            entities.append(IStoreOSSensor(coordinator, desc, dev_clients))
+
+    # CPU 温度：默认「读不到就隐藏」（VM 自动消失）；
+    # 用户在选项里关掉「隐藏不可用传感器」时强制创建，显示 unavailable，
+    # 以后换了有温度传感器的硬件会自动出值。
+    if coordinator.group_enabled(GROUP_SYSTEM):
+        cpu_temp_val = (data.get("system") or {}).get("cpu_temp")
+        if not hide_unavailable or cpu_temp_val is not None:
+            entities.append(IStoreOSSensor(coordinator, CPU_TEMP_SENSOR, dev_sys))
 
     # 主路由专属
-    if coordinator.is_main:
+    if coordinator.is_main and coordinator.group_enabled(GROUP_SYSTEM):
         for desc in MAIN_ONLY_SENSORS:
             dev = dev_sys if desc.key == "wan_ip" else dev_clients
             entities.append(IStoreOSSensor(coordinator, desc, dev))
@@ -317,3 +353,46 @@ class DiskSensor(IStoreOSEntity, SensorEntity):
             if disk["mount"] == self._mount:
                 return disk.get(self._key)
         return None
+
+
+class RadioChannelSensor(IStoreOSEntity, SensorEntity):
+    """无线接口信道传感器（其余运行状态放属性）。
+
+    仅在有无线硬件（iwinfo 能列出设备）时创建。
+    """
+
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_icon = "mdi:router-wireless"
+
+    def __init__(self, coordinator, dev: str, info: dict[str, Any], dev_obj) -> None:
+        super().__init__(coordinator, f"radio_{dev}_channel", dev_obj)
+        self._dev = dev
+        self._attr_name = f"{dev} 信道"
+
+    @property
+    def _radio(self) -> dict[str, Any]:
+        return (self.coordinator.data or {}).get("wifi_radios", {}).get(self._dev, {})
+
+    @property
+    def native_value(self):
+        return self._radio.get("channel")
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        r = self._radio
+        attrs: dict[str, Any] = {}
+        if r.get("ssid"):
+            attrs["ssid"] = r["ssid"]
+        if r.get("frequency"):
+            attrs["频率_MHz"] = r["frequency"]
+        if r.get("tx_power") is not None:
+            attrs["发射功率_dBm"] = r["tx_power"]
+        if r.get("signal") is not None:
+            attrs["信号_dBm"] = r["signal"]
+        if r.get("bitrate") is not None:
+            attrs["速率_Mbps"] = r["bitrate"]
+        if r.get("encryption"):
+            attrs["加密"] = r["encryption"]
+        if r.get("hw_modes"):
+            attrs["支持模式"] = r["hw_modes"]
+        return attrs

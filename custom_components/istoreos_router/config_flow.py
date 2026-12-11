@@ -23,23 +23,36 @@ from .api import (
     IStoreOSError,
 )
 from .const import (
+    ALL_GROUPS,
+    CONF_ENABLED_GROUPS,
     CONF_ENABLED_SERVICES,
+    CONF_CLIENTS_SCAN_INTERVAL,
+    CONF_HIDE_UNAVAILABLE,
+    CONF_NAME_PRIORITY,
     CONF_OFFLINE_GRACE,
     CONF_PASSWORD,
     CONF_PORT,
     CONF_ROUTER_MODE,
     CONF_SCAN_INTERVAL as CFG_SCAN_INTERVAL,
+    CONF_SYSTEM_SCAN_INTERVAL,
     CONF_TRACK_ALL,
     CONF_UBUS_PATH,
     CONF_USE_SSL,
     CONF_USERNAME,
     CONF_VERIFY_SSL,
+    GROUP_LABELS,
+    NAME_PRIORITY_BY_LABEL,
+    NAME_PRIORITY_LABELS,
     ROUTER_MODE_BY_LABEL,
     ROUTER_MODES,
+    DEFAULT_CLIENTS_SCAN_INTERVAL,
+    DEFAULT_HIDE_UNAVAILABLE,
+    DEFAULT_NAME_PRIORITY,
     DEFAULT_OFFLINE_GRACE,
     DEFAULT_PORT,
     DEFAULT_ROUTER_MODE,
     DEFAULT_SCAN_INTERVAL,
+    DEFAULT_SYSTEM_SCAN_INTERVAL,
     DEFAULT_TRACK_ALL,
     DEFAULT_UBUS_PATH,
     DEFAULT_USERNAME,
@@ -101,8 +114,13 @@ class IStoreOSRouterConfigFlow(ConfigFlow, domain=DOMAIN):
                 options = {
                     CONF_ROUTER_MODE: ROUTER_MODE_BY_LABEL.get(mode_label, DEFAULT_ROUTER_MODE),
                     CFG_SCAN_INTERVAL: DEFAULT_SCAN_INTERVAL,
+                    CONF_SYSTEM_SCAN_INTERVAL: DEFAULT_SYSTEM_SCAN_INTERVAL,
+                    CONF_CLIENTS_SCAN_INTERVAL: DEFAULT_CLIENTS_SCAN_INTERVAL,
+                    CONF_ENABLED_GROUPS: list(ALL_GROUPS),
                     CONF_TRACK_ALL: DEFAULT_TRACK_ALL,
                     CONF_OFFLINE_GRACE: DEFAULT_OFFLINE_GRACE,
+                    CONF_HIDE_UNAVAILABLE: DEFAULT_HIDE_UNAVAILABLE,
+                    CONF_NAME_PRIORITY: DEFAULT_NAME_PRIORITY,
                     CONF_ENABLED_SERVICES: list(SERVICE_WHITELIST),
                 }
                 return self.async_create_entry(title=hostname, data=data, options=options)
@@ -173,26 +191,51 @@ class IStoreOSOptionsFlow(OptionsFlow):
         errors: dict[str, str] = {}
         if user_input is not None:
             options = dict(self.config_entry.options)
-            options[CFG_SCAN_INTERVAL] = int(
-                user_input.get(CFG_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL)
+            options[CONF_SYSTEM_SCAN_INTERVAL] = int(
+                user_input.get(CONF_SYSTEM_SCAN_INTERVAL, DEFAULT_SYSTEM_SCAN_INTERVAL)
+            )
+            options[CONF_CLIENTS_SCAN_INTERVAL] = int(
+                user_input.get(CONF_CLIENTS_SCAN_INTERVAL, DEFAULT_CLIENTS_SCAN_INTERVAL)
             )
             new_mode_label = user_input.get(CONF_ROUTER_MODE)
             if new_mode_label:
                 options[CONF_ROUTER_MODE] = ROUTER_MODE_BY_LABEL.get(
                     new_mode_label, DEFAULT_ROUTER_MODE
                 )
-            options[CONF_TRACK_ALL] = bool(user_input.get(CONF_TRACK_ALL, DEFAULT_TRACK_ALL))
-            options[CONF_OFFLINE_GRACE] = int(
-                user_input.get(CONF_OFFLINE_GRACE, DEFAULT_OFFLINE_GRACE)
+            options[CONF_ENABLED_GROUPS] = list(
+                user_input.get(CONF_ENABLED_GROUPS) or []
             )
             options[CONF_ENABLED_SERVICES] = list(
                 user_input.get(CONF_ENABLED_SERVICES) or []
             )
+            options[CONF_TRACK_ALL] = bool(
+                user_input.get(CONF_TRACK_ALL, DEFAULT_TRACK_ALL)
+            )
+            options[CONF_OFFLINE_GRACE] = int(
+                user_input.get(CONF_OFFLINE_GRACE, DEFAULT_OFFLINE_GRACE)
+            )
+            options[CONF_HIDE_UNAVAILABLE] = bool(
+                user_input.get(CONF_HIDE_UNAVAILABLE, DEFAULT_HIDE_UNAVAILABLE)
+            )
+            prio_label = user_input.get(CONF_NAME_PRIORITY)
+            if prio_label:
+                options[CONF_NAME_PRIORITY] = NAME_PRIORITY_BY_LABEL.get(
+                    prio_label, DEFAULT_NAME_PRIORITY
+                )
             return self.async_create_entry(title="", data=options)
 
-        cur_mode = self.config_entry.options.get(CONF_ROUTER_MODE, DEFAULT_ROUTER_MODE)
+        opts = self.config_entry.options
+        cur_mode = opts.get(CONF_ROUTER_MODE, DEFAULT_ROUTER_MODE)
         cur_label = ROUTER_MODES.get(cur_mode, ROUTER_MODES[DEFAULT_ROUTER_MODE])
-        cur_enabled = self.config_entry.options.get(CONF_ENABLED_SERVICES)
+        # 分组开关：旧配置没有该字段时视为全选
+        cur_groups = opts.get(CONF_ENABLED_GROUPS)
+        if cur_groups is None:
+            cur_groups = list(ALL_GROUPS)
+        cur_priority = opts.get(CONF_NAME_PRIORITY, DEFAULT_NAME_PRIORITY)
+        cur_priority_label = {
+            v: k for k, v in NAME_PRIORITY_BY_LABEL.items()
+        }.get(cur_priority, DEFAULT_NAME_PRIORITY)
+        cur_enabled = opts.get(CONF_ENABLED_SERVICES)
         if cur_enabled is None:
             cur_enabled = list(SERVICE_WHITELIST)
 
@@ -208,30 +251,45 @@ class IStoreOSOptionsFlow(OptionsFlow):
             step_id="init",
             data_schema=vol.Schema(
                 {
-                    vol.Optional(
-                        CFG_SCAN_INTERVAL,
-                        default=self.config_entry.options.get(
-                            CFG_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL
-                        ),
-                    ): vol.All(vol.Coerce(int), vol.Range(min=MIN_SCAN_INTERVAL)),
+                    # 核心特性保持最前：主路由 / 旁路由
                     vol.Optional(CONF_ROUTER_MODE, default=cur_label): vol.In(
                         ROUTER_MODE_LABELS
                     ),
+                    vol.Optional(CONF_ENABLED_GROUPS, default=cur_groups): cv.multi_select(
+                        GROUP_LABELS
+                    ),
+                    vol.Optional(
+                        CONF_SYSTEM_SCAN_INTERVAL,
+                        default=opts.get(
+                            CONF_SYSTEM_SCAN_INTERVAL, opts.get(CONF_SCAN_INTERVAL)
+                            or DEFAULT_SYSTEM_SCAN_INTERVAL
+                        ),
+                    ): vol.All(vol.Coerce(int), vol.Range(min=MIN_SCAN_INTERVAL)),
+                    vol.Optional(
+                        CONF_CLIENTS_SCAN_INTERVAL,
+                        default=opts.get(
+                            CONF_CLIENTS_SCAN_INTERVAL, opts.get(CONF_SCAN_INTERVAL)
+                            or DEFAULT_CLIENTS_SCAN_INTERVAL
+                        ),
+                    ): vol.All(vol.Coerce(int), vol.Range(min=MIN_SCAN_INTERVAL)),
                     vol.Optional(CONF_ENABLED_SERVICES, default=cur_enabled): cv.multi_select(
                         service_options
                     ),
                     vol.Optional(
                         CONF_TRACK_ALL,
-                        default=self.config_entry.options.get(
-                            CONF_TRACK_ALL, DEFAULT_TRACK_ALL
-                        ),
+                        default=opts.get(CONF_TRACK_ALL, DEFAULT_TRACK_ALL),
                     ): bool,
                     vol.Optional(
                         CONF_OFFLINE_GRACE,
-                        default=self.config_entry.options.get(
-                            CONF_OFFLINE_GRACE, DEFAULT_OFFLINE_GRACE
-                        ),
+                        default=opts.get(CONF_OFFLINE_GRACE, DEFAULT_OFFLINE_GRACE),
                     ): vol.All(vol.Coerce(int), vol.Range(min=0, max=1440)),
+                    vol.Optional(
+                        CONF_HIDE_UNAVAILABLE,
+                        default=opts.get(CONF_HIDE_UNAVAILABLE, DEFAULT_HIDE_UNAVAILABLE),
+                    ): bool,
+                    vol.Optional(CONF_NAME_PRIORITY, default=cur_priority_label): vol.In(
+                        NAME_PRIORITY_LABELS
+                    ),
                 }
             ),
             errors=errors,

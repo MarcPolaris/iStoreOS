@@ -216,9 +216,10 @@ class IStoreOSApi:
             return 0
 
     async def get_disks(self) -> list[dict[str, Any]]:
-        """df -k 解析各挂载点占用。"""
+        """df -k 解析各挂载点占用（同一挂载点重复出现时只保留第一条）。"""
         out = await self.exec("/bin/df", "-k")
         disks: list[dict[str, Any]] = []
+        seen_mounts: set[str] = set()
         for line in out.splitlines()[1:]:
             parts = line.split()
             if len(parts) < 6:
@@ -233,6 +234,9 @@ class IStoreOSApi:
                 continue
             if "/overlay2/" in mount or len(mount) > 40:
                 continue
+            # iStoreOS 偶发同一挂载点出现两次（如 /boot），必须去重防 unique_id 撞车
+            if mount in seen_mounts:
+                continue
             try:
                 total_m = round(int(blocks) / 1024, 1)
                 used_m = round(int(used) / 1024, 1)
@@ -240,6 +244,7 @@ class IStoreOSApi:
                 percent = float(pct.rstrip("%")) if pct.endswith("%") else 0.0
             except ValueError:
                 continue
+            seen_mounts.add(mount)
             disks.append(
                 {
                     "filesystem": fs,
@@ -465,6 +470,123 @@ class IStoreOSApi:
                     return (total, idle)
                 return None
         return None
+
+    async def get_cpu_temperature(self) -> float | None:
+        """读 CPU 温度（℃）：thermal_zone 优先，hwmon 兜底。
+
+        虚拟机 / 无温度硬件的机器上 thermal 与 hwmon 都为空，返回 None，
+        由上层据此不创建温度实体。
+        """
+        try:
+            zones = await self._read_temperature_zones("/sys/class/thermal", "thermal_zone")
+            if zones is None:
+                zones = await self._read_temperature_zones("/sys/class/hwmon", "hwmon")
+            if not zones:
+                return None
+            # 多个温度源取最大值（通常即 CPU）
+            return round(max(zones) / 1000.0, 1)
+        except (IStoreOSApiError, ValueError):
+            return None
+
+    async def _read_temperature_zones(self, base: str, prefix: str) -> list[int] | None:
+        """列出 base 目录下 prefix*/temp(_input) 并读取毫摄氏度值。
+
+        目录不存在返回 None（与「存在但为空」区分，None 时尝试下一个来源）。
+        """
+        try:
+            listing = await self.call("file", "list", {"path": base}) or {}
+        except IStoreOSApiError:
+            return None
+        entries = [e.get("name") for e in listing.get("entries", []) or [] if e.get("name")]
+        zones = [n for n in entries if n.startswith(prefix)]
+        if not zones:
+            return []
+        temps: list[int] = []
+        for zone in zones:
+            for leaf in ("temp", "temp1_input"):
+                try:
+                    raw = await self.call(
+                        "file", "read", {"path": f"{base}/{zone}/{leaf}"}
+                    )
+                except IStoreOSApiError:
+                    continue
+                data = (raw or {}).get("data", "") if isinstance(raw, dict) else ""
+                text = str(data).strip()
+                if text.isdigit():
+                    temps.append(int(text))
+                    break
+        return temps
+
+    async def get_wifi_assoc(self) -> dict[str, dict[str, Any]]:
+        """iwinfo assoclist：每个无线客户端的信号/速率/接入时长。
+
+        返回 {mac: {rssi, rx_rate, tx_rate, band, connected_time}}。
+        无无线硬件或无 iwinfo 包返回空 dict（上层据此不建实体/属性）。
+        """
+        try:
+            listing = await self.call("iwinfo", "devices") or {}
+        except IStoreOSApiError:
+            return {}
+        devices = [
+            d.get("name") for d in listing.get("devices", []) or [] if d.get("name")
+        ]
+        assoc: dict[str, dict[str, Any]] = {}
+        for dev in devices:
+            try:
+                res = await self.call("iwinfo", "assoclist", {"device": dev}) or {}
+            except IStoreOSApiError:
+                continue
+            for c in res.get("results", []) or []:
+                mac = str(c.get("mac", "")).strip().lower()
+                if not mac:
+                    continue
+                rx = c.get("rx", {}) or {}
+                tx = c.get("tx", {}) or {}
+                # iwinfo 的 rate 单位是 kbit/s，换算成 Mbit/s
+                rx_mbps = round(rx.get("rate", 0) / 1000.0, 1) if rx.get("rate") else None
+                tx_mbps = round(tx.get("rate", 0) / 1000.0, 1) if tx.get("rate") else None
+                assoc[mac] = {
+                    "rssi": c.get("signal"),
+                    "rx_rate": rx_mbps,
+                    "tx_rate": tx_mbps,
+                    "band": c.get("band"),
+                    "connected_time": c.get("connected_time"),
+                }
+        return assoc
+
+    async def get_wifi_radios(self) -> dict[str, dict[str, Any]]:
+        """iwinfo info：每个无线接口的运行状态（信道/SSID/功率/加密等）。
+
+        返回 {device: {...}}；无无线硬件返回空 dict。
+        """
+        try:
+            listing = await self.call("iwinfo", "devices") or {}
+        except IStoreOSApiError:
+            return {}
+        devices = [
+            d.get("name") for d in listing.get("devices", []) or [] if d.get("name")
+        ]
+        radios: dict[str, dict[str, Any]] = {}
+        for dev in devices:
+            try:
+                info = await self.call("iwinfo", "info", {"device": dev}) or {}
+            except IStoreOSApiError:
+                continue
+            enc = info.get("encryption", {}) or {}
+            radios[dev] = {
+                "ssid": info.get("ssid"),
+                "channel": info.get("channel"),
+                "frequency": info.get("frequency"),
+                "tx_power": info.get("tx_power"),
+                "signal": info.get("signal"),
+                "bitrate": round(info.get("bitrate", 0) / 1000.0, 1)
+                if info.get("bitrate")
+                else None,
+                "encryption": enc.get("alg") if enc.get("enabled") else "None",
+                "hw_modes": info.get("hwmodes_text"),
+            }
+        return radios
+
 
     async def get_proxy_status(self) -> dict[str, bool]:
         """通过服务运行状态判断代理插件是否在跑（比进程 grep 更可靠）。"""

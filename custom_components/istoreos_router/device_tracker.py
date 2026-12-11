@@ -16,7 +16,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .const import DOMAIN, LOGGER
+from .const import DOMAIN, GROUP_CLIENTS, LOGGER
 from .coordinator import IStoreOSCoordinator, normalize_mac
 from .entity import IStoreOSEntity, clients_device
 
@@ -29,21 +29,26 @@ async def async_setup_entry(
 
     @callback
     def _sync() -> None:
-        # 协调器已按 CONF_TRACK_ALL / CONF_TRACKERS 过滤出应追踪的客户端
+        # 协调器已按 CONF_TRACK_ALL / CONF_TRACKERS 过滤出应追踪的客户端；
+        # 终端监控组被关闭时不新增，仅清理旧实体
+        clients_enabled = coordinator.group_enabled(GROUP_CLIENTS)
         current = coordinator.data.get("clients", {}) if coordinator.data else {}
+        if not clients_enabled:
+            current = {}
         wanted_macs = set(current)
 
-        new_entities = []
-        for mac, client in current.items():
-            uid = f"track_{mac}"
-            if uid in added:
-                continue
-            new_entities.append(
-                IStoreOSTracker(coordinator, mac, client.get("name"), uid)
-            )
-            added.add(uid)
-        if new_entities:
-            async_add_entities(new_entities, True)
+        if clients_enabled:
+            new_entities = []
+            for mac, client in current.items():
+                uid = f"track_{mac}"
+                if uid in added:
+                    continue
+                new_entities.append(
+                    IStoreOSTracker(coordinator, mac, client.get("name"), uid)
+                )
+                added.add(uid)
+            if new_entities:
+                async_add_entities(new_entities, True)
 
         # 移除不再需要追踪的实体（配置改名单/过滤策略变化后）
         # 兼容两种历史 unique_id：v1.0 裸 MAC、v1.1+ 的 DOMAIN_host_track_ 前缀
@@ -101,9 +106,21 @@ class IStoreOSTracker(IStoreOSEntity, ScannerEntity):
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         client = self._client
-        return {
+        attrs: dict[str, Any] = {
             "mac": self._mac,
             "ip": client.get("ip"),
             "interface": client.get("interface"),
             "buffered": client.get("offline_buffering", False),
         }
+        # 无线终端附加信息（有 iwinfo assoclist 数据才出现）
+        for key, label in (
+            ("rssi", "信号强度_dBm"),
+            ("rx_rate", "接收速率_Mbps"),
+            ("tx_rate", "发送速率_Mbps"),
+            ("band", "频段"),
+            ("connected_time", "已连接秒数"),
+        ):
+            value = client.get(key)
+            if value is not None:
+                attrs[label] = value
+        return attrs

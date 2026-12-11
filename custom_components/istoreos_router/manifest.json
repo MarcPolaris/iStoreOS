@@ -1,8 +1,12 @@
 {
   "domain": "istoreos_router",
   "name": "iStoreOS",
-  "categories": ["hubs_protocols"],
-  "codeowners": ["@MarcPolaris"],
+  "categories": [
+    "hubs_protocols"
+  ],
+  "codeowners": [
+    "@MarcPolaris"
+  ],
   "config_flow": true,
   "dependencies": [],
   "documentation": "https://github.com/MarcPolaris/iStoreOS",
@@ -10,5 +14,5 @@
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/MarcPolaris/iStoreOS/issues",
   "requirements": [],
-  "version": "1.2.1"
+  "version": "1.4.0"
 }
