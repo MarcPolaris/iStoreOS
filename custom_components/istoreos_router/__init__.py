@@ -45,7 +45,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: IStoreOSConfigEntry) -> 
     """建立 API / 协调器并转发各平台。"""
     host = entry.data[CONF_HOST]
     username = entry.data.get(CONF_USERNAME, DEFAULT_USERNAME)
-    password = entry.data[CONF_PASSWORD]
+    password = entry.data.get(CONF_PASSWORD)
     port = int(entry.data.get(CONF_PORT, DEFAULT_PORT))
     use_ssl = bool(entry.data.get(CONF_USE_SSL, False))
     verify_ssl = bool(entry.data.get(CONF_VERIFY_SSL, True))
@@ -67,20 +67,27 @@ async def async_setup_entry(hass: HomeAssistant, entry: IStoreOSConfigEntry) -> 
     except IStoreOSError as err:
         raise ConfigEntryNotReady(f"iStoreOS 初始化失败: {err}") from err
 
+    # 取稳定标识（网口 MAC）：系统信息没有序列号，IP 又会变，MAC 是唯一
+    # 跨重启、跨 IP 不变的标识。取不到时回退 host（不比现状更差）。
+    mac = await api.get_router_mac() or host
+
     scan_interval = int(
         entry.options.get(CONF_SCAN_INTERVAL)
         or entry.data.get(CONF_SCAN_INTERVAL)
         or DEFAULT_SCAN_INTERVAL
     )
     coordinator = IStoreOSCoordinator(hass, entry, api, scan_interval)
+    coordinator.mac = mac
+    # 把设备/实体标识从旧的 IP 迁移到稳定 MAC，避免 IP 变化时整批重挂
+    _migrate_identity(hass, entry, coordinator)
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
 
-    # 先落地主设备，子设备 via_device_id 需要它的 id
+    # 先落地主设备，子设备 via_device_id 需要它的 id（标识用稳定 MAC）
     device_registry = dr.async_get(hass)
     hub = device_registry.async_get_or_create(
         config_entry_id=entry.entry_id,
-        identifiers={(DOMAIN, host)},
+        identifiers={(DOMAIN, mac)},
         name="系统概览",
         manufacturer="iStoreOS",
         model=coordinator.model,
@@ -126,6 +133,49 @@ async def async_setup_entry(hass: HomeAssistant, entry: IStoreOSConfigEntry) -> 
     return True
 
 
+def _migrate_identity(
+    hass: HomeAssistant, entry: IStoreOSConfigEntry, coordinator: IStoreOSCoordinator
+) -> None:
+    """把设备/实体标识从 IP 迁移到稳定 MAC（IP 变化时不再整批重挂）。
+
+    只处理本集成名下、当前 host 对应的旧标识；MAC 与 host 相同（取不到 MAC
+    时回退）则跳过，保持现状。
+    """
+    mac = coordinator.mac
+    host = coordinator.host
+    if not mac or mac == host:
+        return
+    device_registry = dr.async_get(hass)
+    entity_registry = er.async_get(hass)
+
+    # 设备：(DOMAIN, host) / (DOMAIN, host_<suffix>) → (DOMAIN, mac) / (DOMAIN, mac_<suffix>)
+    for device in list(device_registry.async_entries_for_config_entry(entry.entry_id)):
+        new_ids: set[tuple[str, str]] = set()
+        changed = False
+        for ident in device.identifiers:
+            if ident[0] != DOMAIN:
+                new_ids.add(ident)
+            elif ident[1] == host:
+                new_ids.add((DOMAIN, mac))
+                changed = True
+            elif ident[1].startswith(f"{host}_"):
+                new_ids.add((DOMAIN, f"{mac}_{ident[1][len(host) + 1:]}"))
+                changed = True
+            else:
+                new_ids.add(ident)
+        if changed:
+            device_registry.async_update_device(device.id, new_identifiers=new_ids)
+
+    # 实体：unique_id 前缀 {DOMAIN}_{host}_ → {DOMAIN}_{mac}_
+    prefix = f"{DOMAIN}_{host}_"
+    new_prefix = f"{DOMAIN}_{mac}_"
+    for ent in list(entity_registry.async_entries_for_config_entry(entry.entry_id)):
+        if ent.unique_id and ent.unique_id.startswith(prefix):
+            new_uid = new_prefix + ent.unique_id[len(prefix):]
+            if new_uid != ent.unique_id:
+                entity_registry.async_update_entity(ent.entity_id, new_unique_id=new_uid)
+
+
 def _cleanup_stale_entities(
     hass: HomeAssistant, entry: IStoreOSConfigEntry, coordinator: IStoreOSCoordinator
 ) -> None:
@@ -141,7 +191,7 @@ def _cleanup_stale_entities(
     for key in ("interfaces", "storage", "services", "clients"):
         if coordinator.group_enabled(key):
             continue
-        dev = dev_reg.async_get_device(identifiers={(DOMAIN, f"{coordinator.host}_{key}")})
+        dev = dev_reg.async_get_device(identifiers={(DOMAIN, f"{coordinator.mac}_{key}")})
         if dev:
             disabled_device_ids.add(dev.id)
 
@@ -151,7 +201,7 @@ def _cleanup_stale_entities(
 
     valid_mounts = {d["mount"] for d in (data.get("disks") or [])}
     enabled = set(coordinator.enabled_services)
-    host = coordinator.host
+    host = coordinator.mac
     base = f"{DOMAIN}_{host}_"
     disk_prefix = f"{base}disk_"
     svc_prefix = f"{base}svc_"
@@ -207,7 +257,7 @@ def _cleanup_empty_subdevices(
         for ent in er.async_entries_for_config_entry(entity_registry, entry.entry_id)
         if ent.device_id
     }
-    host = coordinator.host
+    host = coordinator.mac
     for device in list(dr.async_entries_for_config_entry(registry, entry.entry_id)):
         if device.id == coordinator.device_id or device.id in used:
             continue
