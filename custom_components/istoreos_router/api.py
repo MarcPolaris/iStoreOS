@@ -178,6 +178,23 @@ class IStoreOSApi:
         except IStoreOSApiError:
             return {}
 
+    async def get_router_mac(self) -> str:
+        """读取路由器的稳定 MAC（LAN 网桥），用作跨 IP 不变的唯一标识。
+
+        系统信息里没有序列号，hostname 固定为 iStoreOS，board_name 也随硬件
+        变化，因此以网口 MAC 作为稳定标识最可靠。依次尝试常见的 LAN 网桥
+        名，读不到就返回空串（调用方回退到 host，不比现状更差）。
+        """
+        for dev in ("br-lan", "lan", "eth0", "eth1"):
+            try:
+                mac = await self.exec("/bin/cat", f"/sys/class/net/{dev}/address")
+            except (IStoreOSApiError, IStoreOSError):
+                continue
+            mac = (mac or "").strip().lower()
+            if mac and len(mac) >= 11:
+                return mac
+        return ""
+
     async def get_interfaces(self) -> list[dict[str, Any]]:
         data = await self.call("network.interface", "dump") or {}
         return data.get("interface", [])
