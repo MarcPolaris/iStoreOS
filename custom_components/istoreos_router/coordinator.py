@@ -68,12 +68,16 @@ class IStoreOSCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         super().__init__(
             hass,
             LOGGER,
+            config_entry=entry,
             name=f"{DOMAIN}_{entry.data.get('host', 'istoreos')}",
             update_interval=timedelta(seconds=scan_interval),
         )
         self.entry = entry
         self.api = api
         self.host = entry.data.get("host", "")
+        # 稳定标识：优先用网口 MAC（不随 IP 变化），取不到时回退 host。
+        # 由 __init__.py 在首次刷新前写入。
+        self.mac: str = entry.data.get("mac", "") or self.host
         self.mode: str = entry.options.get(CONF_ROUTER_MODE, DEFAULT_ROUTER_MODE)
         self.device_id: str | None = None
         self.hostname = "iStoreOS"
