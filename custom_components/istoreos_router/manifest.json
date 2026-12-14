@@ -2,7 +2,7 @@
   "domain": "istoreos_router",
   "name": "iStoreOS",
   "categories": [
-    "hubs_protocols"
+    "computers_network.routers_network"
   ],
   "codeowners": [
     "@MarcPolaris"
