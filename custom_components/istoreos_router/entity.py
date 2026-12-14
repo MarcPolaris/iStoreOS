@@ -40,14 +40,15 @@ class IStoreOSEntity(CoordinatorEntity[IStoreOSCoordinator]):
         device_info: DeviceInfo | None = None,
     ) -> None:
         super().__init__(coordinator)
-        self._attr_unique_id = f"{DOMAIN}_{coordinator.host}_{unique_key}"
+        # 用稳定标识（MAC）而非 IP 拼 unique_id：IP 换了不会整批重挂
+        self._attr_unique_id = f"{DOMAIN}_{coordinator.mac}_{unique_key}"
         self._attr_device_info = device_info or system_device(coordinator)
 
 
 def _base(coordinator: IStoreOSCoordinator, suffix: str, name: str, name_en: str, model: str) -> DeviceInfo:
-    """子设备通用构造：identifiers 用 host+suffix，via_device 挂主设备。"""
+    """子设备通用构造：identifiers 用稳定标识 mac+suffix，via_device_id 挂主设备。"""
     return DeviceInfo(
-        identifiers={(DOMAIN, f"{coordinator.host}_{suffix}")},
+        identifiers={(DOMAIN, f"{coordinator.mac}_{suffix}")},
         name=pick(coordinator.hass, name, name_en),
         manufacturer="iStoreOS",
         model=model,
@@ -56,9 +57,9 @@ def _base(coordinator: IStoreOSCoordinator, suffix: str, name: str, name_en: str
 
 
 def system_device(coordinator: IStoreOSCoordinator) -> DeviceInfo:
-    """主设备：系统概览。"""
+    """主设备：系统概览。标识用稳定 MAC，配置页仍指向当前 IP。"""
     return DeviceInfo(
-        identifiers={(DOMAIN, coordinator.host)},
+        identifiers={(DOMAIN, coordinator.mac)},
         name=pick(coordinator.hass, "系统概览", "System overview"),
         manufacturer="iStoreOS",
         model=coordinator.model,
