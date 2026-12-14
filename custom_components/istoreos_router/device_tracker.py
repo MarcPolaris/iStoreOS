@@ -51,9 +51,9 @@ async def async_setup_entry(
                 async_add_entities(new_entities, True)
 
         # 移除不再需要追踪的实体（配置改名单/过滤策略变化后）
-        # 兼容两种历史 unique_id：v1.0 裸 MAC、v1.1+ 的 DOMAIN_host_track_ 前缀
+        # 兼容两种历史 unique_id：v1.0 裸 MAC、v1.1+ 的 DOMAIN_<标识>_track_ 前缀
         registry = er.async_get(hass)
-        prefix = f"{DOMAIN}_{coordinator.host}_track_"
+        prefix = f"{DOMAIN}_{coordinator.mac}_track_"
         for entity in er.async_entries_for_config_entry(registry, entry.entry_id):
             if not entity.entity_id.startswith("device_tracker."):
                 continue
@@ -78,7 +78,7 @@ class IStoreOSTracker(IStoreOSEntity, ScannerEntity):
     def __init__(
         self, coordinator: IStoreOSCoordinator, mac: str, name: str | None, uid: str
     ) -> None:
-        # 基类 unique_id = f"{DOMAIN}_{host}_{uid}"
+        # 基类 unique_id = f"{DOMAIN}_{mac}_{uid}"（标识用稳定 MAC，非 IP）
         super().__init__(coordinator, uid, clients_device(coordinator))
         self._mac = mac
         self._custom_name = name
