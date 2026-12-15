@@ -20,7 +20,7 @@ from homeassistant.components.sensor import (
     SensorStateClass,
 )
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import UnitOfDataSize
+from homeassistant.const import UnitOfInformation
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
@@ -102,7 +102,7 @@ SYSTEM_SENSORS: tuple[IStoreOSSensorDescription, ...] = (
         key="memory_total", name="总内存", name_en="Total memory", icon="mdi:memory",
         device_class=SensorDeviceClass.DATA_SIZE,
         native_unit_of_measurement="B",
-        suggested_unit_of_measurement=UnitOfDataSize.GIGABYTES,
+        suggested_unit_of_measurement=UnitOfInformation.GIGABYTES,
         suggested_display_precision=2,
         value_fn=lambda d: d["system"].get("memory_total", 0),
     ),
@@ -110,7 +110,7 @@ SYSTEM_SENSORS: tuple[IStoreOSSensorDescription, ...] = (
         key="memory_free", name="可用内存", name_en="Available memory", icon="mdi:memory",
         device_class=SensorDeviceClass.DATA_SIZE,
         native_unit_of_measurement="B",
-        suggested_unit_of_measurement=UnitOfDataSize.GIGABYTES,
+        suggested_unit_of_measurement=UnitOfInformation.GIGABYTES,
         suggested_display_precision=2,
         value_fn=lambda d: d["system"].get("memory_available", 0),
     ),
@@ -118,7 +118,7 @@ SYSTEM_SENSORS: tuple[IStoreOSSensorDescription, ...] = (
         key="memory_buffers", name="缓冲内存", name_en="Buffers", icon="mdi:memory",
         device_class=SensorDeviceClass.DATA_SIZE,
         native_unit_of_measurement="B",
-        suggested_unit_of_measurement=UnitOfDataSize.GIGABYTES,
+        suggested_unit_of_measurement=UnitOfInformation.GIGABYTES,
         suggested_display_precision=2,
         value_fn=lambda d: d["system"].get("memory_buffers", 0),
     ),
@@ -126,7 +126,7 @@ SYSTEM_SENSORS: tuple[IStoreOSSensorDescription, ...] = (
         key="memory_shared", name="共享内存", name_en="Shared memory", icon="mdi:memory",
         device_class=SensorDeviceClass.DATA_SIZE,
         native_unit_of_measurement="B",
-        suggested_unit_of_measurement=UnitOfDataSize.GIGABYTES,
+        suggested_unit_of_measurement=UnitOfInformation.GIGABYTES,
         suggested_display_precision=2,
         value_fn=lambda d: d["system"].get("memory_shared", 0),
     ),
@@ -134,7 +134,7 @@ SYSTEM_SENSORS: tuple[IStoreOSSensorDescription, ...] = (
         key="swap_total", name="总交换空间", name_en="Total swap", icon="mdi:database",
         device_class=SensorDeviceClass.DATA_SIZE,
         native_unit_of_measurement="B",
-        suggested_unit_of_measurement=UnitOfDataSize.GIGABYTES,
+        suggested_unit_of_measurement=UnitOfInformation.GIGABYTES,
         suggested_display_precision=2,
         value_fn=lambda d: d["system"].get("swap_total", 0),
     ),
@@ -142,7 +142,7 @@ SYSTEM_SENSORS: tuple[IStoreOSSensorDescription, ...] = (
         key="swap_free", name="可用交换空间", name_en="Available swap", icon="mdi:database",
         device_class=SensorDeviceClass.DATA_SIZE,
         native_unit_of_measurement="B",
-        suggested_unit_of_measurement=UnitOfDataSize.GIGABYTES,
+        suggested_unit_of_measurement=UnitOfInformation.GIGABYTES,
         suggested_display_precision=2,
         value_fn=lambda d: d["system"].get("swap_free", 0),
     ),
@@ -357,7 +357,7 @@ class InterfaceStatSensor(IStoreOSEntity, SensorEntity):
             self._attr_native_unit_of_measurement = unit
             self._attr_device_class = SensorDeviceClass.DATA_SIZE
             self._attr_suggested_display_precision = 2
-            self._attr_suggested_unit_of_measurement = UnitOfDataSize.GIGABYTES
+            self._attr_suggested_unit_of_measurement = UnitOfInformation.GIGABYTES
 
     @property
     def native_value(self):
