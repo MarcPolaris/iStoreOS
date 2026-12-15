@@ -29,8 +29,10 @@ Built for both deployments: **main router** and **side router (旁路由)**. The
 - **Main / side router modes** — main mode adds WAN IP, WAN status, Wi-Fi switches and wireless client count; side mode focuses on LAN ports, services, storage and connection tracking. Switching cleans up mode-specific entities automatically.
 - **Accurate client tracking** — device trackers are not just the ARP table. By default only devices **actually routed through this router** are tracked (verified via conntrack forwarding records: private source → public destination unicast). Devices that merely use it as DNS are excluded. Broadcast/multicast discovery noise (cameras, printers) is filtered. Optionally track all ARP devices instead.
 - **Service control** — pick services from the live list on the router in the options UI (OpenClash, AdGuard Home, Docker, Lucky, SunPanel, DDNSTO, ...); each ticked service gets an on/off switch and a restart button. Plus a "restart device" button.
-- **Rich system sensors** — uptime, CPU usage, load 1/5/15m, memory breakdown, swap, connection tracking count/limit, gateway latency, hostname, kernel, board model, firmware version.
-- **iStoreOS specifics** — per-mount disk usage across multiple mounts, per-interface RX/TX bytes, packets, errors and negotiated link speed.
+- **Rich system sensors** — uptime, CPU usage, load 1/5/15m, CPU temperature (shown only when a temperature source exists), memory breakdown, swap, connection tracking count/limit, gateway latency, hostname, kernel, board model, firmware version.
+- **Wireless monitoring** — in main-router mode each radio gets a channel sensor (bandwidth and other runtime state in attributes); client trackers carry signal strength and TX/RX rates.
+- **VM friendly** — data the box can't provide (no temperature source in a VM, no wireless hardware) simply gets no entity by default, instead of a row of unknowns; optionally show unknowns instead.
+- **iStoreOS specifics** — per-mount disk usage across multiple mounts, per-interface RX/TX bytes (shown in GB by default), packets, errors and negotiated link speed.
 - **ubus JSON-RPC only** — no SSH, no cloud. Large proc files (conntrack) are pre-filtered on the router with `awk` to bypass rpcd output limits.
 
 ## Installation
@@ -81,8 +83,11 @@ Options:
 
 | Option | Description |
 |---|---|
-| Polling interval | Seconds, minimum 5 |
 | Router mode | Main / side router; the integration reloads on change |
+| Entity groups | Toggle each of the five groups (System Overview / Interfaces / Storage / Services / Clients) on or off |
+| Scan intervals | Separate intervals for system/interface/storage/services and for client tracking, in seconds |
+| Hide unavailable data | Off (default) = no entity is created for data the box can't provide; on = entity shows unknown |
+| Client name priority | Client display name prefers ipv4 (default) or mac |
 | Service control | Tick services to get switches / restart buttons |
 | Track all ARP devices | Off (default) = only devices routed through this router; on = everything in the ARP table |
 | Offline grace period | Minutes a client stays `home` after its last forwarded traffic |
@@ -91,11 +96,11 @@ Options:
 
 | Sub-device | Entities |
 |---|---|
-| System Overview (hub) | Uptime, CPU usage, load, memory breakdown, swap, connection count, gateway latency, hostname/kernel/board/firmware, restart button; main mode adds WAN IP, WAN status, Wi-Fi switches, wireless clients |
+| System Overview (hub) | Uptime, CPU usage, CPU temperature (when available), load, memory breakdown, swap, connection count, gateway latency, hostname/kernel/board/firmware, restart button; main mode adds WAN IP, WAN status, wireless client count, Wi-Fi switches, per-radio channel |
 | Interface Monitor | Per-interface IP, link speed, RX/TX bytes, packets, errors, link state |
 | Storage | Per-mount usage / total / used / free |
 | Services | Switch + restart button per ticked service |
-| LAN clients | Online client count, one tracker per routed device (IP/MAC/interface) |
+| LAN clients | Online client count, one tracker per routed device (IP/MAC/interface/signal strength and rates) |
 
 ## License
 
