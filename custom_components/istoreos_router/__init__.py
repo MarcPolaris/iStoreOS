@@ -149,7 +149,7 @@ def _migrate_identity(
     entity_registry = er.async_get(hass)
 
     # 设备：(DOMAIN, host) / (DOMAIN, host_<suffix>) → (DOMAIN, mac) / (DOMAIN, mac_<suffix>)
-    for device in list(device_registry.async_entries_for_config_entry(entry.entry_id)):
+    for device in list(dr.async_entries_for_config_entry(device_registry, entry.entry_id)):
         new_ids: set[tuple[str, str]] = set()
         changed = False
         for ident in device.identifiers:
@@ -169,7 +169,7 @@ def _migrate_identity(
     # 实体：unique_id 前缀 {DOMAIN}_{host}_ → {DOMAIN}_{mac}_
     prefix = f"{DOMAIN}_{host}_"
     new_prefix = f"{DOMAIN}_{mac}_"
-    for ent in list(entity_registry.async_entries_for_config_entry(entry.entry_id)):
+    for ent in list(er.async_entries_for_config_entry(entity_registry, entry.entry_id)):
         if ent.unique_id and ent.unique_id.startswith(prefix):
             new_uid = new_prefix + ent.unique_id[len(prefix):]
             if new_uid != ent.unique_id:
