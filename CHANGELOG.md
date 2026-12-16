@@ -58,7 +58,7 @@
 - 收发包、CPU 使用率传感器图标修正；系统概览移除「运行模式」下拉，改在首次配置与集成选项中选择。
 
 ### 变更
-- 仓库框架对齐 ZTE-Home-Router：CI 工作流、双语 README、HACS 配套；仓库更名为 `iStoreOS`，徽章与 manifest 链接同步。
+- 仓库框架统一：CI 工作流、双语 README、HACS 配套；仓库更名为 `iStoreOS`，徽章与 manifest 链接同步。
 
 ---
 
