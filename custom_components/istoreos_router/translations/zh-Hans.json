@@ -21,6 +21,18 @@
           "username": "用户名",
           "password": "密码"
         }
+      },
+      "reconfigure": {
+        "title": "重新配置 iStoreOS 路由器",
+        "description": "修改路由器地址或账号密码，保存后集成会自动重载。",
+        "data": {
+          "host": "主机地址",
+          "username": "用户名",
+          "password": "密码",
+          "port": "端口号",
+          "use_ssl": "使用 SSL（HTTPS）",
+          "verify_ssl": "验证 SSL 证书"
+        }
       }
     },
     "error": {
@@ -31,7 +43,8 @@
     "abort": {
       "already_configured": "该路由器已配置",
       "reauth_successful": "重新认证成功",
-      "reauth_failed": "重新认证失败：找不到原集成配置"
+      "reauth_failed": "重新认证失败：找不到原集成配置",
+      "reconfigure_successful": "重新配置成功，集成已重载。"
     }
   },
   "options": {

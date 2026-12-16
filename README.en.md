@@ -174,6 +174,8 @@ Open the repository page in the Marketplace, select the three-dot menu → **Uni
 | Use HTTPS / Verify SSL | off / on | Enable if the router serves HTTPS |
 | Router mode | Side router | Main / side; decides which entities exist |
 
+**Router IP changed / credentials changed**: under **Settings → Devices & services → iStoreOS**, open the three-dot menu → **Reconfigure** and update the address, port, username or password. The connection is tested and the integration reloads automatically — no need to delete and re-add the entry; entities and history are preserved.
+
 Then adjust these in the integration's **Configure** dialog:
 
 | Option | Default | Notes |

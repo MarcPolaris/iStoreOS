@@ -4,6 +4,7 @@
 - 选项页：扫描间隔、运行模式、追踪范围、离线宽限、服务勾选
   （勾哪些服务就出哪些开关/重启按钮）
 - 重新认证：路由器改密码后 ubus 登录失败，只需重填账号密码，不必删除重建
+- 重新配置：路由器换 IP / 改账号密码，从三竖点菜单改，不必删除重建
 """
 from __future__ import annotations
 
@@ -227,6 +228,85 @@ class IStoreOSRouterConfigFlow(ConfigFlow, domain=DOMAIN):
                 "host": str(data.get(CONF_HOST, "")),
                 "port": str(data.get(CONF_PORT, DEFAULT_PORT)),
             },
+        )
+
+    # ---- 重新配置（路由器换 IP / 改账号密码，无需删了重建）----
+
+    async def async_step_reconfigure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """三竖点菜单的「重新配置」：可改 IP/端口/账号/密码/SSL。"""
+        entry = self._get_reconfigure_entry()
+        errors: dict[str, str] = {}
+        data = dict(entry.data)
+        if user_input is not None:
+            host = user_input[CONF_HOST].strip()
+            username = user_input.get(CONF_USERNAME, DEFAULT_USERNAME).strip()
+            password = user_input[CONF_PASSWORD]
+            port = int(user_input.get(CONF_PORT, DEFAULT_PORT))
+            use_ssl = bool(user_input.get(CONF_USE_SSL, False))
+            verify_ssl = bool(user_input.get(CONF_VERIFY_SSL, True))
+
+            session = async_get_clientsession(self.hass, verify_ssl=verify_ssl)
+            api = IStoreOSApi(
+                session, host, username, password, port, use_ssl, verify_ssl,
+                data.get(CONF_UBUS_PATH, DEFAULT_UBUS_PATH),
+            )
+            try:
+                result = await api.test_connection()
+            except IStoreOSAuthError:
+                errors["base"] = "invalid_auth"
+            except IStoreOSConnectionError:
+                errors["base"] = "cannot_connect"
+            except IStoreOSError:
+                errors["base"] = "unknown"
+            else:
+                info = result.get("info", {}) or {}
+                hostname = (info.get("hostname", "") or host).strip()
+                new_data = {
+                    **data,
+                    CONF_HOST: host,
+                    CONF_USERNAME: username,
+                    CONF_PASSWORD: password,
+                    CONF_PORT: port,
+                    CONF_USE_SSL: use_ssl,
+                    CONF_VERIFY_SSL: verify_ssl,
+                }
+                # unique_id 原本是旧 IP，换 IP 后必须同步，否则旧 ID 残留
+                await self.async_set_unique_id(host)
+                return self.async_update_reload_and_abort(
+                    entry,
+                    data=new_data,
+                    unique_id=host,
+                    title=hostname,
+                    reason="reconfigure_successful",
+                )
+
+        return self.async_show_form(
+            step_id="reconfigure",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(CONF_HOST, default=data.get(CONF_HOST, "")): str,
+                    vol.Required(
+                        CONF_USERNAME, default=data.get(CONF_USERNAME, DEFAULT_USERNAME)
+                    ): str,
+                    vol.Required(CONF_PASSWORD): selector.TextSelector(
+                        selector.TextSelectorConfig(
+                            type=selector.TextSelectorType.PASSWORD
+                        )
+                    ),
+                    vol.Optional(
+                        CONF_PORT, default=data.get(CONF_PORT, DEFAULT_PORT)
+                    ): int,
+                    vol.Optional(
+                        CONF_USE_SSL, default=data.get(CONF_USE_SSL, False)
+                    ): bool,
+                    vol.Optional(
+                        CONF_VERIFY_SSL, default=data.get(CONF_VERIFY_SSL, True)
+                    ): bool,
+                }
+            ),
+            errors=errors,
         )
 
 

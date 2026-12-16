@@ -21,6 +21,18 @@
           "username": "Username",
           "password": "Password"
         }
+      },
+      "reconfigure": {
+        "title": "Reconfigure iStoreOS Router",
+        "description": "Update the router address or credentials. The integration will reload automatically.",
+        "data": {
+          "host": "Host address",
+          "username": "Username",
+          "password": "Password",
+          "port": "Port",
+          "use_ssl": "Use SSL (HTTPS)",
+          "verify_ssl": "Verify SSL certificate"
+        }
       }
     },
     "error": {
@@ -31,7 +43,8 @@
     "abort": {
       "already_configured": "This router is already configured",
       "reauth_successful": "Re-authentication successful",
-      "reauth_failed": "Re-authentication failed: the original config entry was not found"
+      "reauth_failed": "Re-authentication failed: the original config entry was not found",
+      "reconfigure_successful": "Reconfiguration successful. The integration has been reloaded."
     }
   },
   "options": {
