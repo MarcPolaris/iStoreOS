@@ -417,7 +417,7 @@ class IStoreOSCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 if isinstance(conf, dict) and conf.get("name"):
                     client["name"] = conf["name"]
                 else:
-                    # 命名优先级（借鉴 fujr）：ipv4 用 IP、mac 用 MAC，缺项时回退另一个
+                    # 命名优先级：ipv4 用 IP、mac 用 MAC，缺项时回退另一个
                     if str(self._opt(CONF_NAME_PRIORITY, DEFAULT_NAME_PRIORITY)) == "mac":
                         base = mac
                     else:

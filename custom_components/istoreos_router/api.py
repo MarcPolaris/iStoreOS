@@ -1,9 +1,9 @@
 """iStoreOS ubus JSON-RPC 客户端。
 
-融合三方长处：
-- ha-openwrt：ubus session/login + call 的 JSON-RPC 通道、系统/网络/服务采集
-- fujr：批量思路（本实现用一次 dump 多对象读取）、ethers 命名来源
-- iStoreOS_Flow：硬盘多挂载点、网口 sysfs 速率、代理进程检测（改走 file.exec）
+采集实现要点：
+- ubus session/login + call 的 JSON-RPC 通道、系统/网络/服务采集
+- 一次 dump 多对象读取；ethers 作为命名来源
+- 硬盘多挂载点、网口 sysfs 速率、代理进程检测（改走 file.exec）
 
 所有 file.exec 命令必须用 ACL 授权的完整路径（如 /bin/df），
 command=可执行文件路径，params=参数数组，不能带管道符。
