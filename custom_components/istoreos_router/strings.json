@@ -23,7 +23,7 @@
         }
       },
       "reconfigure": {
-        "title": "Reconfigure iStoreOS Router",
+        "title": "Reconfigure",
         "description": "Update the router address or credentials. The integration will reload automatically.",
         "data": {
           "host": "Host address",
