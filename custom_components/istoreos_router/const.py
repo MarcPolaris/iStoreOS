@@ -223,7 +223,7 @@ SYSTEM_SERVICE_EXCLUDE: Final = frozenset(
     }
 )
 
-# 代理进程检测关键字（iStoreOS_Flow 采集思路）
+# 代理进程检测关键字
 PROXY_PROCESS_KEYS: Final = ("clash", "passwall", "nikki", "sing-box", "xray")
 
 # 主路由专属实体的 unique_id 后缀（切回旁路由时需要清理，避免残留不可用实体）

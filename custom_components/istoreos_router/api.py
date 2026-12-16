@@ -616,7 +616,7 @@ class IStoreOSApi:
         return result
 
     async def get_wan_latency(self) -> float | None:
-        """ping 公共 DNS 测外网延迟（iStoreOS_Flow 思路，ACL 授权 /usr/bin/ping）。"""
+        """ping 公共 DNS 测外网延迟（ACL 授权 /usr/bin/ping）。"""
         try:
             out = await self.exec("/bin/ping", "-c", "1", "-W", "1", "223.5.5.5")
             for token in out.split():
