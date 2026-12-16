@@ -24,7 +24,7 @@
       },
       "reconfigure": {
         "title": "重新配置",
-        "description": "修改路由器地址或账号密码，保存后集成会自动重载。",
+        "description": "更新路由器地址或账号密码，实体与历史自动沿用。",
         "data": {
           "host": "主机地址",
           "username": "用户名",

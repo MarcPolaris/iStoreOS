@@ -24,7 +24,7 @@
       },
       "reconfigure": {
         "title": "Reconfigure",
-        "description": "Update the router address or credentials. The integration will reload automatically.",
+        "description": "Update the router address or credentials. Entities and history are preserved automatically.",
         "data": {
           "host": "Host address",
           "username": "Username",
