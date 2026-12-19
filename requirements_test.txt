@@ -1,0 +1,4 @@
+# pytest-homeassistant-custom-component 0.13.375 锁定的 HA 版本；
+# 生产环境用的 HA 2026.12.x 以测试机上的实机验证为准
+homeassistant==2026.10.4
+pytest-homeassistant-custom-component==0.13.375

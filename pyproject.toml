@@ -1,0 +1,5 @@
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# pytest-homeassistant-custom-component 要求：测试直接写成 async def
+asyncio_mode = "auto"
+norecursedirs = [".git", "custom_components", "scripts"]
