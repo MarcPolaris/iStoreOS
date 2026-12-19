@@ -2,8 +2,7 @@
 
 # iStoreOS 路由器
 
-**iStoreOS 路由器 · Home Assistant 深度集成**<br>
-**A first-class Home Assistant integration for iStoreOS / OpenWrt routers**
+**iStoreOS 路由器 · Home Assistant 深度集成**
 
 *本地优先 · 无云依赖 · 无 MQTT · 无需 SSH · 仅 ubus JSON-RPC*
 
@@ -14,7 +13,7 @@
 
 [![Open in Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=MarcPolaris&repository=iStoreOS&category=integration)
 
-**简体中文** | [English](README.en.md) · [更新日志](CHANGELOG.md)
+**简体中文** | [English](README.en.md)
 </div>
 
 ---
