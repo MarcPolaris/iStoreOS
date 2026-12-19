@@ -25,6 +25,10 @@
 
 </div>
 
+Turn an iStoreOS router into a first-class Home Assistant device: clients actually routed through the box become device trackers, user-installed services become switches with restart buttons, and system / network / storage / service health becomes sensors grouped into sub-devices. Everything runs over the router's local ubus JSON-RPC — no cloud, no MQTT bridge, no SSH.
+
+**Main / side router switching**: pick the mode during setup, change it later in the options; entities are rebuilt accordingly. Side-router mode is the primary use case of this project.
+
 > **Scope**: this integration targets iStoreOS / OpenWrt-style routers over the router's own ubus JSON-RPC. It needs `rpcd` and `uhttpd-mod-ubus` installed (both ship with iStoreOS by default) and a root account allowed to log in via ubus. Verified environments are listed below; other models need your own testing.
 
 ---
@@ -50,8 +54,7 @@ Three steps: **add repository → install integration → add device**
 | 🎛 **Groups & dual intervals** | Five entity groups (System Overview / Interfaces / Storage / Services / Clients) can be toggled independently; disabled groups create no entities and are not polled. System and client tracking have separate scan intervals. |
 | 🎚 **Service switches & restart buttons** | Picked from the router's live service list; one switch and one restart button per ticked service. No entity is invented for data the router cannot provide. |
 | 🔕 **VM friendly + bilingual names** | Data the box can't provide (no temperature source in a VM, no wireless hardware) gets no entity by default. Entity and device names follow the HA UI language (Chinese / English) while **entity IDs never change** — history and dashboards stay intact. |
-| 🔄 **IP change needs no re-adding** | After changing the IP or credentials, use *Reconfigure* in the entry's three-dot menu; entities, history and automations are preserved. |
-| 🌍 **Multilingual** | English, 简体中文. |
+| 🔄 **IP change needs no re-adding** | After changing the IP or credentials, use *Reconfigure* in the entry's ⋮ menu; entities, history and automations are preserved. |
 
 **Entity platforms**: sensor · binary_sensor · switch · button · device_tracker
 
@@ -155,7 +158,7 @@ Already on HACS? Nothing to do — HACS content and custom repositories migrate 
 | Use HTTPS / Verify SSL | off / on | Enable if the router serves HTTPS |
 | Router mode | Side router | Main / side; decides which entities exist |
 
-**Entry three-dot menu → Reconfigure**: change the address, port or credentials here after an IP change or password update. The connection is tested and the integration reloads automatically — no need to delete and re-add the entry; entities and history are preserved.
+**Entry ⋮ menu → Reconfigure**: update the router address or credentials here after an IP change or password update. The connection is tested and the integration reloads automatically — entities and history are preserved, no need to delete and re-add the entry.
 
 After setup, open **Configure** on the integration to tune:
 
@@ -290,6 +293,10 @@ logger:
 - Bug reports and tested-model reports are welcome via [issues](https://github.com/MarcPolaris/iStoreOS/issues).
 - Unofficial and not affiliated with or endorsed by iStoreOS / OpenWrt; trademarks belong to their respective owners. No official support is provided.
 - Router APIs are undocumented and may change after a firmware upgrade. Back up your router configuration; use at your own risk.
+
+## License
+
+[MIT](LICENSE)
 
 ---
 
