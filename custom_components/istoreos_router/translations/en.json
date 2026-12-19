@@ -47,23 +47,102 @@
       "reconfigure_successful": "Reconfiguration successful. The integration has been reloaded."
     }
   },
+  "entity": {
+    "device_tracker": {
+      "client": {
+        "name": "Client",
+        "state_attributes": {
+          "ip": {
+            "name": "IP address"
+          },
+          "mac": {
+            "name": "MAC address"
+          },
+          "interface": {
+            "name": "Interface"
+          },
+          "buffered": {
+            "name": "In offline grace period",
+            "state": {
+              "true": "Yes",
+              "false": "No"
+            }
+          },
+          "rssi": {
+            "name": "Signal strength (dBm)"
+          },
+          "rx_rate": {
+            "name": "RX rate (Mbit/s)"
+          },
+          "tx_rate": {
+            "name": "TX rate (Mbit/s)"
+          },
+          "band": {
+            "name": "Band"
+          },
+          "connected_time": {
+            "name": "Connected time (s)"
+          },
+          "in_zones": {
+            "name": "In zones"
+          }
+        }
+      }
+    },
+    "sensor": {
+      "radio_channel": {
+        "name": "Channel",
+        "state_attributes": {
+          "ssid": {
+            "name": "SSID"
+          },
+          "frequency": {
+            "name": "Frequency (MHz)"
+          },
+          "tx_power": {
+            "name": "TX power (dBm)"
+          },
+          "signal": {
+            "name": "Signal (dBm)"
+          },
+          "bitrate": {
+            "name": "Bitrate (Mbit/s)"
+          },
+          "encryption": {
+            "name": "Encryption"
+          },
+          "hw_modes": {
+            "name": "Supported modes"
+          }
+        }
+      }
+    }
+  },
   "options": {
     "step": {
       "init": {
         "title": "iStoreOS options",
-        "description": "Changing the router mode reloads the integration and rebuilds entities for main/side mode. Device tracking by default only shows devices that are actually routed through this router; tick the services you want switches and restart buttons for.",
+        "description": "Changing the router mode reloads the integration and rebuilds entities for main/side mode. Device tracking by default only shows devices that are actually routed through this router; a device that stops being routed keeps its tracker (shown as away) once the offline grace period has passed. Tick the services you want switches and restart buttons for.",
         "data": {
           "router_mode": "Router mode (main router / side router)",
           "enabled_services": "Service control (tick the services to get switches / restart buttons)",
           "track_all": "Track all ARP devices (skip the routed-through filtering)",
+          "trackers": "Always-tracked clients (one per line: MAC=name, or just the MAC)",
           "offline_grace": "Offline grace period (minutes)",
           "system_scan_interval": "System/interface/storage/services polling interval (seconds)",
           "clients_scan_interval": "Client tracking polling interval (seconds)",
           "enabled_groups": "Entity groups (untick a group to remove its entities and stop polling it)",
           "hide_unavailable": "Hide sensors whose data is unavailable (e.g. no temperature source in a VM). Untick to always create them and show unavailable",
-          "name_priority": "Client naming priority (used when no hostname is known)"
+          "name_priority": "Client naming priority (used when no hostname is known)",
+          "latency_target": "Gateway latency probe target (IPv4)",
+          "exclude_interfaces": "Network devices to hide (comma separated, * wildcard)",
+          "lan_devices": "LAN interfaces to scan for clients (comma separated, empty = auto)"
         }
       }
+    },
+    "error": {
+      "invalid_latency_target": "The latency probe target must be an IPv4 address, for example 223.5.5.5",
+      "invalid_trackers": "Invalid always-tracked list: use one entry per line, written as MAC=name or just the MAC"
     }
   }
 }
