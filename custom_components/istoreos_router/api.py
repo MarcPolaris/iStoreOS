@@ -11,16 +11,23 @@ command=可执行文件路径，params=参数数组，不能带管道符。
 from __future__ import annotations
 
 import asyncio
+import ipaddress
+import time
 from typing import Any
 
 import aiohttp
 
 from .const import (
+    DEFAULT_LATENCY_TARGET,
     DEFAULT_UBUS_PATH,
     LOGGER,
-    PROXY_PROCESS_KEYS,
     is_real_service,
 )
+
+# rpcd 对无效会话（rpcd 重启、超时）返回的状态码：UBUS_STATUS_PERMISSION_DENIED
+UBUS_PERMISSION_DENIED = 4
+# 重登的冷却秒数：真是 ACL 没放行时，避免每个被拒的调用都去登录一次
+RELOGIN_COOLDOWN = 60.0
 
 
 def _is_private_ip(ip: str) -> bool:
@@ -73,7 +80,9 @@ class IStoreOSApi:
         self.verify_ssl = verify_ssl
         path = ubus_path if ubus_path.startswith("/") else f"/{ubus_path}"
         self.base_url = f"{scheme}://{host}:{port}{path}"
+        self.port = port
         self._session_id = ""
+        self._last_relogin = 0.0
         self._semaphore = asyncio.Semaphore(4)
         self.hostname = "iStoreOS"
         self.model = "iStoreOS Router"
@@ -125,6 +134,8 @@ class IStoreOSApi:
         self._session_id = info.get("ubus_rpc_session", "")
         if not self._session_id:
             raise IStoreOSAuthError("登录响应里没有 session id")
+        # 刚登录成功：短时间内再遇到「权限拒绝」就是 ACL 真的没放行，不必重登
+        self._last_relogin = time.monotonic()
         LOGGER.debug("ubus 登录成功 session=%s", self._session_id[:8])
         return True
 
@@ -133,11 +144,16 @@ class IStoreOSApi:
         result = await self._rpc(
             "call", [self._session_id, obj, method, params or {}], req_id=2
         )
-        # code 6/ -32002 视为 session 失效
-        if isinstance(result, list) and result and result[0] in (6,) or (
-            isinstance(result, dict) and result.get("code") == -32002
+        # rpcd 对失效的会话（rpcd 重启、超时）返回 PERMISSION_DENIED。重登后仍是 4
+        # 就是 ACL 真的没放行，照常抛错；冷却时间内不重复登录
+        if (
+            isinstance(result, list)
+            and result
+            and result[0] == UBUS_PERMISSION_DENIED
+            and time.monotonic() - self._last_relogin > RELOGIN_COOLDOWN
         ):
-            LOGGER.debug("ubus session 可能过期，重新登录")
+            LOGGER.debug("ubus 调用被拒，可能会话已失效，重新登录后重试: %s.%s", obj, method)
+            self._last_relogin = time.monotonic()
             await self.login()
             result = await self._rpc(
                 "call", [self._session_id, obj, method, params or {}], req_id=2
@@ -149,12 +165,21 @@ class IStoreOSApi:
         return result[1] if len(result) > 1 else None
 
     async def exec(self, command: str, *args: str) -> str:
-        """走 file.exec 执行白名单命令，返回 stdout。"""
+        """走 file.exec 执行白名单命令，返回 stdout。
+
+        命令失败（退出码非 0 且没有任何输出）时抛 IStoreOSApiError，
+        不把失败当成「空数据」。
+        """
         params = {"command": command, "params": [str(a) for a in args]}
         result = await self.call("file", "exec", params)
-        if isinstance(result, dict):
-            return result.get("stdout", "")
-        return ""
+        if not isinstance(result, dict):
+            return ""
+        stdout = result.get("stdout") or ""
+        code = result.get("code")
+        if code not in (None, 0) and not stdout.strip():
+            stderr = (result.get("stderr") or "").strip()
+            raise IStoreOSApiError(f"{command} 退出码 {code}" + (f": {stderr}" if stderr else ""))
+        return stdout
 
     async def test_connection(self) -> dict[str, Any]:
         """配置流程用：登录 + 取系统信息。"""
@@ -223,15 +248,6 @@ class IStoreOSApi:
                 names.append(name)
         return names
 
-    async def get_net_speed(self, iface: str) -> int:
-        """sysfs 读取网口协商速率（M），-1 表示未连接。"""
-        try:
-            out = await self.exec("/bin/cat", f"/sys/class/net/{iface}/speed")
-            val = int(out.strip())
-            return val if val > 0 else 0
-        except (ValueError, IStoreOSApiError):
-            return 0
-
     async def get_disks(self) -> list[dict[str, Any]]:
         """df -k 解析各挂载点占用（同一挂载点重复出现时只保留第一条）。"""
         out = await self.exec("/bin/df", "-k")
@@ -262,30 +278,44 @@ class IStoreOSApi:
             except ValueError:
                 continue
             seen_mounts.add(mount)
-            disks.append(
-                {
-                    "filesystem": fs,
-                    "mount": mount,
-                    "total": total_m,
-                    "used": used_m,
-                    "free": free_m,
-                    "percent": percent,
-                }
+            entry = {
+                "filesystem": fs,
+                "mount": mount,
+                "total": total_m,
+                "used": used_m,
+                "free": free_m,
+                "percent": percent,
+            }
+            # 同一块盘常以多个挂载点出现（/ 与 /overlay、docker 数据目录的 bind mount）：
+            # 文件系统相同，或 容量/已用/可用 三项完全一致，视为重复，只留路径最短的
+            dup = next(
+                (
+                    i
+                    for i, d in enumerate(disks)
+                    if d["filesystem"] == fs
+                    or (d["total"], d["used"], d["free"]) == (total_m, used_m, free_m)
+                ),
+                None,
             )
+            if dup is None:
+                disks.append(entry)
+            elif len(mount) < len(disks[dup]["mount"]):
+                disks[dup] = entry
         return disks
 
     async def get_services(self) -> dict[str, dict[str, Any]]:
-        """service list + rc list 汇总服务运行状态。
+        """rc list + service list 汇总服务运行状态。
 
-        rc list 会把 /etc/init.d 下的备份文件（.apk-new / .bak-*）也列出来，
-        用 is_real_service 过滤；返回全部合法服务，具体出哪些实体由
-        配置界面勾选（CONF_ENABLED_SERVICES）决定。
+        rc list 给出「开机自启 / 正在运行」，service list 补充 procd 实例的运行状态
+        （instances.<实例>.running）。rc list 会把 /etc/init.d 下的备份文件
+        （.apk-new / .bak-*）也列出来，用 is_real_service 过滤；返回全部合法服务，
+        具体出哪些实体由配置界面勾选（CONF_ENABLED_SERVICES）决定。
+
+        任一步失败都直接抛错，由上层把整组标成采集失败（实体显示不可用）：
+        把「读不到」当成「没在运行」会让所有开关一起显示成关。
         """
+        rc = await self.call("rc", "list") or {}
         result: dict[str, dict[str, Any]] = {}
-        try:
-            rc = await self.call("rc", "list") or {}
-        except IStoreOSApiError:
-            rc = {}
         for name, meta in rc.items():
             if not is_real_service(name):
                 continue
@@ -293,10 +323,7 @@ class IStoreOSApi:
                 "enabled": bool(meta.get("enabled", False)),
                 "running": bool(meta.get("running", False)),
             }
-        try:
-            svc = await self.call("service", "list") or {}
-        except IStoreOSApiError:
-            svc = {}
+        svc = await self.call("service", "list") or {}
         for name, meta in svc.items():
             instances = meta.get("instances", {}) or {}
             running = any(bool(i.get("running")) for i in instances.values())
@@ -341,33 +368,10 @@ class IStoreOSApi:
             else:
                 if dev.startswith("br-") and dev != "br-lan":
                     continue
-                if not ip.startswith(("192.168.", "10.", "172.16.", "172.17.", "172.18.", "172.19.", "172.2")):
+                if not _is_private_ip(ip):
                     continue
             clients.append({"ip": ip, "mac": mac.lower(), "interface": dev})
         return clients
-
-    async def get_dhcp_leases(self) -> list[dict[str, Any]]:
-        """读 dnsmasq lease 文件（file.read）。"""
-        try:
-            raw = await self.call("file", "read", {"path": "/tmp/dhcp.leases"}) or {}
-        except IStoreOSApiError:
-            return []
-        data = raw.get("data", "") if isinstance(raw, dict) else ""
-        if isinstance(data, str):
-            content = data
-        else:
-            # base64
-            import base64
-            try:
-                content = base64.b64decode(data).decode(errors="ignore")
-            except Exception:
-                return []
-        leases = []
-        for line in content.splitlines():
-            parts = line.split()
-            if len(parts) >= 4:
-                leases.append({"mac": parts[1], "ip": parts[2], "hostname": parts[3]})
-        return leases
 
     async def get_conntrack(self) -> dict[str, int]:
         try:
@@ -605,20 +609,15 @@ class IStoreOSApi:
         return radios
 
 
-    async def get_proxy_status(self) -> dict[str, bool]:
-        """通过服务运行状态判断代理插件是否在跑（比进程 grep 更可靠）。"""
-        services = await self.get_services()
-        result = {}
-        for name, meta in services.items():
-            low = name.lower()
-            if any(k in low for k in PROXY_PROCESS_KEYS):
-                result[name] = meta.get("running", False)
-        return result
-
-    async def get_wan_latency(self) -> float | None:
-        """ping 公共 DNS 测外网延迟（ACL 授权 /usr/bin/ping）。"""
+    async def get_wan_latency(self, target: str = DEFAULT_LATENCY_TARGET) -> float | None:
+        """ping 指定目标测外网延迟（目标可在选项里改，只接受 IPv4 字面量）。"""
         try:
-            out = await self.exec("/bin/ping", "-c", "1", "-W", "1", "223.5.5.5")
+            ipaddress.IPv4Address(target)
+        except ipaddress.AddressValueError:
+            LOGGER.debug("延迟探测目标不是 IPv4 地址，跳过: %s", target)
+            return None
+        try:
+            out = await self.exec("/bin/ping", "-c", "1", "-W", "1", target)
             for token in out.split():
                 if token.startswith("time="):
                     return float(token[5:].replace("ms", ""))
@@ -626,14 +625,51 @@ class IStoreOSApi:
             pass
         return None
 
-    async def set_wifi(self, enabled: bool) -> bool:
-        """主路由模式：UCI 开关无线（无线使能）。"""
-        # 逐个 wireless 设备设置 disabled
+    async def _wifi_radios(self) -> list[str]:
+        """wireless 配置里的 radio 段名（类型 wifi-device）。"""
+        res = await self.call("uci", "get", {"config": "wireless"}) or {}
+        return [
+            name
+            for name, sec in (res.get("values") or {}).items()
+            if isinstance(sec, dict) and sec.get(".type") == "wifi-device"
+        ]
+
+    async def set_wifi(self, enabled: bool) -> None:
+        """主路由模式：开关无线（改各 radio 的 disabled，提交后 reload）。
+
+        新旧 rpcd 的 uci.set 参数不同（新版 values 对象 / 旧版 option+value），
+        先按新版调用，被拒再退回旧版。需要 rpcd ACL 授予 uci 的 wireless 写权限，
+        以及 file.exec /sbin/wifi。
+        """
         value = "0" if enabled else "1"
-        await self.call("uci", "set", {"config": "wireless", "type": "device", "value": f"disabled={value}"})
-        await self.call("uci", "commit", {"config": "wireless"})
+        radios = await self._wifi_radios()
+        if not radios:
+            raise IStoreOSApiError("路由器的 wireless 配置里没有 radio，无法开关无线")
+        errors: list[str] = []
+        for style in ("values", "option"):
+            try:
+                for radio in radios:
+                    if style == "values":
+                        params = {"config": "wireless", "section": radio, "values": {"disabled": value}}
+                    else:
+                        params = {"config": "wireless", "section": radio, "option": "disabled", "value": value}
+                    await self.call("uci", "set", params)
+                break
+            except IStoreOSApiError as err:
+                errors.append(f"{style}: {err}")
+                # 撤销本轮回写了一半的改动
+                await self.call("uci", "revert", {"config": "wireless"})
+        else:
+            raise IStoreOSApiError(
+                "uci.set 被拒绝（" + "；".join(errors) + "）。"
+                "请确认路由器 rpcd ACL 授予了 uci 的 wireless 写权限"
+            )
+        try:
+            await self.call("uci", "commit", {"config": "wireless"})
+        except IStoreOSApiError as err:
+            await self.call("uci", "revert", {"config": "wireless"})
+            raise IStoreOSApiError(f"uci.commit 失败: {err}") from err
         await self.exec("/sbin/wifi", "reload")
-        return True
 
 
 class IStoreOSApiError(IStoreOSError):

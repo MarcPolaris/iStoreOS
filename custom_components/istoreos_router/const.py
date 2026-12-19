@@ -40,6 +40,8 @@ CONF_SYSTEM_SCAN_INTERVAL: Final = "system_scan_interval"  # 系统/接口/存�
 CONF_CLIENTS_SCAN_INTERVAL: Final = "clients_scan_interval"  # 终端追踪刷新间隔（秒）
 CONF_HIDE_UNAVAILABLE: Final = "hide_unavailable"  # 读不到的数据（VM 无温度源等）直接隐藏
 CONF_NAME_PRIORITY: Final = "name_priority"        # 终端命名优先级 ipv4 / mac
+CONF_LATENCY_TARGET: Final = "latency_target"      # 网关延迟的探测目标（IPv4）
+CONF_EXCLUDE_INTERFACES: Final = "exclude_interfaces"  # 不建实体的网口（逗号分隔，支持 * 通配）
 
 DEFAULT_USERNAME: Final = "root"
 DEFAULT_PORT: Final = 80
@@ -51,6 +53,9 @@ DEFAULT_SYSTEM_SCAN_INTERVAL: Final = 15
 DEFAULT_CLIENTS_SCAN_INTERVAL: Final = 15
 DEFAULT_HIDE_UNAVAILABLE: Final = True
 DEFAULT_NAME_PRIORITY: Final = "ipv4"
+DEFAULT_LATENCY_TARGET: Final = "223.5.5.5"
+# 默认不建实体的网口：回环与内核自带的虚拟设备，只有一排 0
+HIDDEN_NET_DEVICES: Final = ("lo", "dheth*", "dummy*", "teql*", "bonding_masters")
 NAME_PRIORITIES: Final = {
     "ipv4": "IP 地址",
     "mac": "MAC 地址",
@@ -133,7 +138,6 @@ SERVICE_LABELS: Final = {
     "rtp2httpd": "rtp2httpd",
     "tvodweb": "IPTV Catchup",
     "iptv_sniffer": "IPTV Sniffer Web",
-    "iptv-sniffer": "IPTV Sniffer Web",
     "ddnsto": "DDNSTO 远程控制",
     "linkease": "易有云",
     "dnsmasq": "DNS / DHCP",
@@ -223,11 +227,15 @@ SYSTEM_SERVICE_EXCLUDE: Final = frozenset(
     }
 )
 
-# 代理进程检测关键字
-PROXY_PROCESS_KEYS: Final = ("clash", "passwall", "nikki", "sing-box", "xray")
-
 # 主路由专属实体的 unique_id 后缀（切回旁路由时需要清理，避免残留不可用实体）
-MAIN_ONLY_UNIQUE_SUFFIXES: Final = ("wan_ip", "wifi_clients", "wifi_enable")
+MAIN_ONLY_UNIQUE_SUFFIXES: Final = ("wan_ip", "wifi_clients", "wifi_enable", "wan_online")
 
-# 属性 key
-ATTR_LAST_UPDATE: Final = "last_update"
+# 网口计数类传感器（entity.interface_uids 与 sensor.STAT_META 用同一份）
+NET_STAT_KEYS: Final = (
+    "rx_bytes",
+    "tx_bytes",
+    "rx_packets",
+    "tx_packets",
+    "rx_errors",
+    "tx_errors",
+)
