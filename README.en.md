@@ -2,8 +2,6 @@
 
 # iStoreOS Router
 
-**iStoreOS 路由器 · Home Assistant 深度集成**
-
 *Local-first · No cloud · No MQTT · No SSH · ubus JSON-RPC only*
 
 [![Home Assistant Marketplace](https://img.shields.io/badge/Home%20Assistant-Marketplace-41BDF5.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=MarcPolaris&repository=iStoreOS&category=integration)
