@@ -3,9 +3,6 @@
 <a id="istoreos-router"></a>
 # iStoreOS Router
 
-**A first-class Home Assistant integration for iStoreOS / OpenWrt routers**  
-**iStoreOS 路由器 · Home Assistant 深度集成**
-
 *LAN ubus direct · No cloud · No MQTT · No SSH · No firmware modification*
 
 [![Release](https://img.shields.io/github/v/release/MarcPolaris/iStoreOS?style=for-the-badge&logo=github&color=41BDF5)](https://github.com/MarcPolaris/iStoreOS/releases)
@@ -21,7 +18,7 @@
 
 [Quick start](#quick-start) · [Highlights](#highlights) · [How it works](#how-it-works) · [Supported models](#supported-models) · [Installation](#installation) · [Configuration](#configuration) · [Entities](#entities) · [Automation examples](#automation-examples) · [Troubleshooting](#troubleshooting) · [Feedback](#feedback)
 
-**English** | [简体中文](README.md) · [Changelog](CHANGELOG.md)
+**English** | [简体中文](README.md)
 
 </div>
 

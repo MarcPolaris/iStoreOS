@@ -3,8 +3,7 @@
 <a id="istoreos-路由器"></a>
 # iStoreOS 路由器
 
-**iStoreOS 路由器 · Home Assistant 深度集成**  
-**A first-class Home Assistant integration for iStoreOS / OpenWrt routers**
+**iStoreOS 路由器 · Home Assistant 深度集成**
 
 *局域网 ubus 直连 · 无云依赖 · 无 MQTT · 无需 SSH · 无需改固件*
 
@@ -21,7 +20,7 @@
 
 [快速开始](#快速开始) · [功能特点](#功能特点) · [工作原理](#工作原理) · [支持机型](#适用范围与支持机型) · [安装](#安装) · [集成选项](#集成选项) · [实体清单](#实体清单) · [自动化示例](#自动化示例) · [日志与排查](#日志与排查) · [反馈](#反馈与交流)
 
-**简体中文** | [English](README.en.md) · [更新日志](CHANGELOG.md)
+**简体中文** | [English](README.en.md)
 
 </div>
 
