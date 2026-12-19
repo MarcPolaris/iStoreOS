@@ -5,8 +5,8 @@ body:
   - type: markdown
     attributes:
       value: |
-        请尽量填全下面几项。缺少路由器型号和固件版本时，绝大多数问题无法定位。
-        Please fill in as much as you can. Without the router model and firmware version, most issues cannot be diagnosed.
+        请尽量填全下面几项。缺少路由器硬件和固件版本时，绝大多数问题无法定位。
+        Please fill in as much as you can. Without the router hardware and firmware version, most issues cannot be diagnosed.
 
   - type: textarea
     id: description
@@ -16,7 +16,7 @@ body:
         What happened? What did you expect instead?
         发生了什么？你期望的结果是什么？
       placeholder: |
-        例如：运行时间传感器一直显示 unknown；或者 5G 开关打开后几秒又变回关闭。
+        例如：某个终端明明在线，追踪器却一直显示离家；或者服务开关打开后几秒又变回关闭。
     validations:
       required: true
 
@@ -28,7 +28,7 @@ body:
         How can this be reproduced?
         如何复现？
       placeholder: |
-        1. 打开「设置 → 设备与服务 → iStoreOS Home Router」
+        1. 打开「设置 → 设备与服务 → iStoreOS」
         2. 点击 XXX 开关
         3. 观察 XXX 实体
     validations:
@@ -40,7 +40,7 @@ body:
       label: Home Assistant version / Home Assistant 版本
       description: |
         Settings → About. 设置 → 关于。
-      placeholder: "2026.12.0"
+      placeholder: "2026.12.2"
     validations:
       required: true
 
@@ -49,18 +49,18 @@ body:
     attributes:
       label: Integration version / 集成版本
       description: |
-        Settings → Devices & services → iStoreOS Home Router, or the `software_version` entity. 设置 → 设备与服务 → 集成页面，或集成里的「软件版本」传感器。
-      placeholder: "1.0.5"
+        Settings → Devices & services → iStoreOS, or the custom_components/istoreos_router/manifest.json file. 设置 → 设备与服务 → iStoreOS，或 custom_components/istoreos_router/manifest.json。
+      placeholder: "1.4.6"
     validations:
       required: true
 
   - type: input
     id: router_model
     attributes:
-      label: Router model / 路由器型号
+      label: Router hardware / 路由器硬件
       description: |
-        The model printed on the label, or the `model` entity in this integration. 机身标签上的型号，或集成里的「型号」传感器。
-      placeholder: "ZXHN E2637 / 中兴 AX3000 Pro+"
+        The hardware iStoreOS runs on, or the `board_system` / `board_model` entities in this integration. iStoreOS 所在的硬件，或集成里的「系统」「主板型号」实体。
+      placeholder: "Intel N150 软路由 / 树莓派 4B / 某型号 ARM 设备"
     validations:
       required: true
 
@@ -69,10 +69,10 @@ body:
     attributes:
       label: Firmware version / 固件版本
       description: |
-        Router admin page → System info, or the `firmware_date` / `software_version` entity. 路由器管理页 → 系统信息，或集成里的固件传感器。
-      placeholder: "V1.0.0.1B5.1000"
+        Router admin page → Status → Overview, or the `firmware` entity in this integration. 路由器管理页 → 状态 → 概览，或集成里的「固件版本」实体。
+      placeholder: "iStoreOS 25.12.6 2026112721"
     validations:
-      required: false
+      required: true
 
   - type: dropdown
     id: topology
@@ -80,11 +80,10 @@ body:
       label: Network topology / 组网方式
       description: |
         How is this router deployed?
-        这台路由器在网络里的角色？
+        这台 iStoreOS 在网络里的角色？
       options:
-        - Single router / 单台路由器
-        - Mesh controller (main) / Mesh 主路由
-        - Mesh agent (satellite) / Mesh 从属路由
+        - Main router / 主路由（负责拨号、DHCP、无线）
+        - Side router / 旁路由（主路由另有其人）
         - Not sure / 不确定
     validations:
       required: true
@@ -94,8 +93,7 @@ body:
     attributes:
       label: Relevant log / 相关日志
       description: |
-        Settings → System → Logs, filter by `istoreos_router`. Enable debug logging under the integration's ⋮ menu if needed.
-        设置 → 系统 → 日志，筛选 `istoreos_router`。需要更多细节时，在集成卡片的 ⋮ 菜单里打开调试日志。
+        Settings → System → Logs, filter by `istoreos_router`. 设置 → 系统 → 日志，筛选 `istoreos_router`。
       render: text
     validations:
       required: false

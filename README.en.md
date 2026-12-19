@@ -167,6 +167,10 @@ After setup, open **Configure** on the integration to tune:
 | Offline grace period | 10 min | 0–1440 minutes |
 | Hide unavailable sensors | On | On = no entity for unreadable data (VM); off = create entity and show unavailable |
 | Client name priority | ipv4 | Use IP or MAC when no hostname is available |
+| Always-tracked clients | empty | One per line: `MAC=name` or just the MAC. Tracked whenever online, named as given |
+| Gateway latency target | `223.5.5.5` | ping target; IPv4 addresses only |
+| Hidden network devices | empty | Comma separated, `*` wildcard. Loopback, `dheth0`, `dummy0` etc. are hidden by default |
+| LAN interfaces for client scan | auto | Comma separated; leave empty for auto detection |
 
 > Entities hang off hub/sub-devices created per router mode. Since v1.4.4 the stable identifier is the router's MAC, so changing the IP no longer breaks history.
 
@@ -195,11 +199,12 @@ Counts vary with mounts, interfaces, ticked services and online clients; the loc
 
 **Binary sensors**: WAN online (main-router mode) · per-interface link (up / down).
 
-**Device trackers (one per client)**: `home` / `not_home`, with attributes `mac`, `ip`, `interface`, `buffered` (offline grace). Wireless clients also get `信号强度_dBm` (RSSI), `接收速率_Mbps`, `发送速率_Mbps`, `频段`, `已连接秒数` when the router returns iwinfo data.
+**Device trackers (one per client)**: `home` / `not_home`, with attributes `mac`, `ip`, `interface`, `buffered` (in the offline grace period). Wireless clients also get `rssi`, `rx_rate`, `tx_rate`, `band`, `connected_time` when the router returns iwinfo data. Attribute names are translated in the UI (IP address, interface, signal strength, …).
 
 - **Only routed clients by default**: ARP + DHCP alone would count devices that merely use local DNS; conntrack forwarding records are used instead.
 - **Name priority**: when no hostname is available, clients are named by IP or MAC according to the option.
-- **Offline grace**: a client stays `home` for a configurable number of minutes after its last traffic, avoiding roaming flapping.
+- **Offline grace**: once a client stops being routed through this box it stays `home` (attribute `buffered` = true) for a configurable number of minutes, avoiding roaming flapping; only then does it turn `not_home`.
+- **Trackers are no longer deleted**: a tracker that goes away is kept and shows `not_home`, and returns to `home` when the client is back — custom names, areas and history are preserved. Entities are removed only when the *LAN clients* group is disabled.
 
 <a id="automation-examples"></a>
 ## 🤖 Automation examples
