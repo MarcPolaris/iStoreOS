@@ -1,0 +1,24 @@
+name: Tests
+
+# pytest：终端追踪宽限、分组隔离、WAN/无线状态、服务名映射、选项页、API 层
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  pytest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+
+      - name: Install dependencies
+        run: python -m pip install -r requirements_test.txt
+
+      - name: Run pytest
+        # 必须在仓库根目录运行：测试直接加载 custom_components/istoreos_router
+        run: python -m pytest -q
